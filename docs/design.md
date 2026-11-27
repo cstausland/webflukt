@@ -1,0 +1,257 @@
+# WebFlukt, Flukt in the browser: design
+
+Status: a proposal for review, 27 November 2026. Nothing is built yet. Sections 12 and 13 hold the questions and the plan.
+
+**WebFlukt** (a working name) is a web app for Flukt. The user edits a Flukt configuration, runs it in the browser with Flukt compiled to WebAssembly, picks the variables to look at and sees them plotted. Changing a number and running again takes well under a second for most examples, so the app is a place to try Flukt, to learn it and to explore a design.
+
+Everything runs on the visitor's computer. No server does more than hand out the files, and nothing the user types or runs leaves the browser.
+
+## 1. Aims
+
+- **Edit, run, look, change, run again**, in one window and with nothing to install.
+- **Flukt itself, not a copy.** The app runs the same Flukt as the program and the Python module, built for WebAssembly, and gets the same results (section 9.2).
+- **Plain Flukt files.** The user edits ordinary configurations, vehicle files and data files. They run in the `flukt` program as they are, and files from elsewhere open in the app. The app never adds settings to them unless asked.
+- **A static site** on GitHub Pages: no accounts, no code on a server, nothing sent anywhere.
+- **Desktop first.** Editing JSON needs a keyboard. The charts should still work on phones and tablets.
+
+## 2. What Flukt has already
+
+- **The JavaScript module.** Flukt's `bindings/wasm` compiles Flukt with Emscripten into `flukt.js` and `flukt.wasm` (0.1 and 1.4 MB), for browsers, workers and Node.js (`docs/c_and_javascript.md` in Flukt). It sets up models from text or objects, with the files they name held in memory. It runs them whole or step by step (`run`, `advanceTo`, `advanceBy`), and gives variables, recordings (`Float64Array`s with their units), events, statistics, linear models and saved runs. Groups of simulations are covered too, and JavaScript functions and controllers can take part in a run.
+- **The demonstration.** `flukt-demo.html` is one page with a text area, ten examples, a run button, a chart of two recorded columns and the event log. WebFlukt is the full version of that page. The demonstration stays in Flukt as a check of the module.
+- **Schemas and the reference.** Flukt writes JSON schemas of its configuration, vehicle and group files (`flukt schema`), and a reference of its built-in variables with their units and descriptions (`flukt reference`).
+- **Limits of the WebAssembly build.** It has no threads, so it offers no batch runs or Monte Carlo studies yet. Plugins cannot be loaded in a browser. Runs take 1.5 to 2.5 times as long as in the native build.
+
+## 3. How it is built
+
+- **TypeScript, Vite and React.** TypeScript because the app is large enough to need types, and Emscripten can generate them for Flukt's module. Vite builds a plain static site. React has the widest choice of editor, chart and panel components.
+- **Monaco**, the editor of VS Code. It checks JSON with comments against a JSON Schema without extra work: completion, descriptions on hover, and marks under errors.
+- **uPlot** for the charts. It is small (about 50 KB) and stays fast with series of 100,000 points, which some runs record.
+- **Flukt runs in a Web Worker**, never on the page itself:
+  - the page stays responsive during a run;
+  - the worker runs in slices (`advanceBy`) and sends the progress and the rows recorded so far after each, so the chart grows while the run goes on;
+  - Stop takes effect between slices. If a slice never ends, the app ends the worker and starts another; the compiled module is kept, so that takes a moment.
+- **One layer talks to Flukt:** the worker and a small typed interface to it (`src/engine`), with no React in it. The rest of the app never calls Flukt directly, so the tests (section 9) can drive the same layer from Node.js.
+
+## 4. The interface
+
+```
+┌ Examples ▾ │ main.jsonc │ vehicle.jsonc ┬─ Variables ───────┬─ Charts ──────────────────┐
+│ {                                       │ filter...         │ geo.altitude [km] vs time │
+│   "run": { ... },                       │ ▾ geo             │  current run ──           │
+│   "record": { ... }                     │   [x] altitude  m │  previous run ┄┄          │
+│ }                                       │   [ ] latitude  ° │ aero.mach vs time         │
+│                                         │ ▸ aero  ▸ state   │                           │
+├─────────────────────────────────────────┴───────────────────┴───────────────────────────┤
+│ ▶ Run  ■ Stop   finished in 48 ms   events: burnout 3.2 s, apogee 21.4 s ...            │
+└─────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+The panels can be resized. A narrow screen shows one at a time.
+
+### 4.1 Editor
+
+- Tabs for the files of the project (section 5).
+- Flukt's three schemas are loaded into Monaco, chosen by the kind of file (configuration, vehicle file or group file), with comments allowed.
+- Variable names inside strings, such as `"geo.altitude"` in a recorder, a condition or an expression, are not in the schemas. The editor completes them from Flukt's reference and the configuration's own variables, and shows their unit and description on hover.
+- **Checking while typing.** Shortly after typing stops, the worker sets the model up without running it. Flukt's errors name the place in the configuration, and the editor marks it there.
+- Ctrl+Enter runs.
+
+### 4.2 Variables
+
+- A recording holds only what a recorder records. The panel therefore lists every variable of the model, as soon as it is set up, grouped by prefix (`geo`, `aero`, `state` and so on), with unit, description and a filter.
+- At run time the app adds a recorder of its own with the ticked variables, and ticking one that was not recorded runs again. The user's text is not changed. A button copies that recorder into the configuration, for those who want to keep it.
+- The configuration's own recorders are listed too, and their columns plot like any other.
+- Vectors and quaternions show as their parts (`state.velocity.x`).
+
+### 4.3 Charts
+
+- Several charts, each with several series, and any variable on the x axis: altitude against downrange, not only against time.
+- Units chosen per variable for display (ft, km, degrees), converted with Flukt's own `convert`. The recordings themselves stay in SI.
+- **Earlier runs behind the current one.** The last few runs stay on the chart, drawn faintly, so the effect of a change shows at once. A run can be pinned as a baseline.
+- Phase changes and events as vertical lines, and the values under the cursor.
+- Any recording can be downloaded as JSON, CSV, Parquet or MAT, and a chart as a PNG image.
+
+### 4.4 Status and log
+
+The run's status and message, its duration and Flukt's statistics, the event log, and messages from Lua scripts and controllers.
+
+## 5. Projects, files and sharing
+
+- A configuration names other files: vehicle files, tables, Lua scripts, gravity fields. A **project** is the set of files the user works on. It is held in memory and given to Flukt as `files`, under the paths the configuration uses.
+- Projects are kept in the browser (IndexedDB), so they are still there after a reload. They can be exported and imported as zip files, and a folder can be dropped onto the page.
+- **Share links.** A small project is compressed into the part of the address after `#`, which the browser never sends to the server. Larger projects are shared as zip files.
+- The examples come from Flukt (section 8). Opening one makes a copy the user may change; Reset takes it back to Flukt's version.
+
+## 6. Large data files
+
+Some configurations name public data files that Flukt does not ship: JPL's ephemerides (`de440s.bsp`, 32 MB), the IERS's Earth orientation file and CelesTrak's space weather file. For the program, `flukt download` fetches them.
+
+- A page can read files from another site only if that site allows it (CORS), which these sites cannot be counted on to do. WebFlukt therefore hosts copies under `data/`. A copy is fetched the first time a configuration names it and kept in the browser's cache after that.
+- Extracts replace files that are large: DE440 for 2000 to 2050 would be roughly 5 MB instead of 32. Flukt reads such extracts already; its tests use them.
+- The copies are taken when a version of the app is made, not refreshed daily, and the app shows each file's date. Earth orientation predictions and space weather age, so a release every few months refreshes them.
+- Users can add their own data files to a project like any other file.
+- Each source's terms are checked before its files are hosted (question 8).
+
+## 7. What Flukt needs
+
+Additions to Flukt's JavaScript module, made in Flukt and tested under Node.js like the rest of it:
+
+1. **TypeScript definitions** generated from the module by Emscripten (`--emit-tsd`).
+2. **`flukt.reference()` and `flukt.schema(kind)`:** the reference of built-in variables and the schemas, as JSON from the module itself, so the editor always matches the Flukt it runs.
+3. **Variables with their unit, shape, origin and description** for a model, its own variables included. Today `variables()` gives only the names.
+4. **Errors with their place as data:** a JSON pointer beside the message, so the editor marks the right spot without reading the message's text.
+5. **The rows recorded since a given row**, for plotting during a run without copying the whole recording after each slice.
+6. **One run of a Monte Carlo study by its number** (later). Each run's random numbers follow from its number, so several workers can share a study and give exactly what `flukt monte-carlo` gives. Workers avoid a threaded WebAssembly build, which needs response headers (COOP and COEP) that GitHub Pages cannot send.
+
+Part 1 needs only item 1; the others come with the parts that use them (section 13).
+
+## 8. The repository, and how WebFlukt gets Flukt
+
+- The repository is `cstausland/webflukt`. It stays private until it goes public with Flukt and Rigg, and has the MIT licence like them.
+- **Flukt's built files are kept in the repository**, under `vendor/flukt/`: `flukt.js`, `flukt.wasm`, the schemas, the examples with their data, and a `flukt.json` that records Flukt's version and Git revision, the Emscripten version and the SHA-256 of each file. A script (`npm run update-flukt -- ../FRIBS2`) copies them from a Flukt build. It also makes the reference results of section 9.2 with the same revision.
+  - The app's builds then need no access to Flukt's private repository, and so no token, and every commit says exactly which Flukt it runs.
+  - Once Flukt is public and publishes its web files with each release, the script can download them instead.
+- The planned layout:
+
+```
+src/engine/        the worker and the typed interface to Flukt
+src/ui/            editor, panels, charts
+src/project/       projects, files, zip files, share links
+vendor/flukt/      Flukt's built files and examples
+public/data/       hosted data files (section 6)
+tests/unit/        Vitest, in Node.js
+tests/e2e/         Playwright, in browsers
+tests/reference/   results of native Flukt for the examples
+docs/              this note; simplifications.md
+```
+
+## 9. Testing before it goes public
+
+The aim is that, when the site goes public, it works in the browsers people use, gives Flukt's results and sends nothing anywhere. Most of the testing is automated and runs on this computer. A short list is done by hand before each release.
+
+### 9.1 Tools and commands
+
+- Node.js, the current LTS release (`winget install OpenJS.NodeJS.LTS`), with npm.
+- `npm run check`: TypeScript and ESLint.
+- `npm test`: the unit tests (Vitest), in Node.js.
+- `npm run e2e`: the browser tests (Playwright) in Chromium, Firefox and WebKit, Safari's engine, against the built site. Playwright installs these browsers itself (`npx playwright install`).
+- `npm run build`, then `npm run preview`: the site as GitHub Pages will serve it, at `http://localhost:4173/webflukt/`. It uses the same sub-path as on Pages, which catches links that only work at the root of a site.
+
+### 9.2 Flukt's results in the app
+
+- **The same results as the program.** For every example the app offers, a test runs it through `src/engine` and compares the recordings with those of the native `flukt run` at the same Flukt revision, kept in `tests/reference/` by the update script. The tolerances are those of Flukt's check cases (1e-6), because the browser's mathematical functions can differ from the native ones in the last digits, and long flights carry such differences along.
+- **The vehicle check cases** of the example rocket, the launcher and the F-16 run in each browser through `checkVehicle` with `run: true`. They carry references of their own.
+- **The app's recorder changes nothing.** A test runs each example with and without the recorder the app adds, and checks that the configuration's own recordings agree.
+- **No leaks.** Objects made by Flukt must be deleted by hand. A test runs one example 200 times in one worker and checks that the module's memory stops growing.
+- **Stop works** during a long run (a day of the satellite example, in slices), and the run after a stop gives the same results as a fresh one.
+
+### 9.3 The app in browsers
+
+Playwright tests against the built site, in all three browsers:
+
+- each example opens, runs and finishes, and its chart has data;
+- ticking a variable adds a series after the run, and another x axis or other units change the chart;
+- an error typed into the editor is marked on the right line, and the run button says why it cannot run;
+- a project survives a reload, exporting and importing it as a zip file gives the same files, and a share link opens the same project in a fresh browser;
+- a downloaded recording reads back with the same values;
+- a first visit (empty cache) and a second one both work, and a hosted data file is fetched once and then comes from the cache;
+- **no errors in the console** in any test, and no content blocked by the security policy below;
+- **nothing leaves the site:** the tests record every request the page makes and fail on any to another address. The app uses no fonts, scripts or statistics from elsewhere.
+
+**Security policy.** GitHub Pages cannot send headers, so the page carries its Content Security Policy in a `<meta>` tag. It allows only what the site itself serves and WebAssembly (`'wasm-unsafe-eval'`), plus whatever Monaco needs. The tests fail on blocked content, so they show when the policy is too tight.
+
+### 9.4 By hand, before each release
+
+On this computer, with `npm run preview`:
+
+- Chrome, Edge and Firefox, in light and dark mode, at 100 % and 200 % zoom, and with the keyboard alone.
+- Lighthouse, in Chrome's developer tools, for performance, accessibility and best practice.
+- A long run and a large data file: the page stays responsive, Stop works, and memory in the Task Manager stays steady over twenty runs.
+- **A phone or tablet on the same Wi-Fi.** `npm run preview -- --host` prints an address to open there; Windows asks to let Node.js through its firewall. Over a plain `http://` address the browser blocks some features, such as copying to the clipboard. They work on `localhost` and on the real `https://` site. Safari on an iPhone, iPad or Mac is worth one look, since Playwright's WebKit is close to Safari but not the same.
+- **The licences page** lists:
+  - Flukt;
+  - the third-party code inside Flukt: nlohmann/json, Lua, ERFA, NRLMSISE-00, the IGRF and WMM coefficients and NAIF's constants;
+  - the app's own libraries: React, Monaco, uPlot and the rest;
+  - the hosted data files.
+
+  Each comes with its version, its licence and any citation it asks for (IGRF asks for one).
+- **Read the list of files in `dist/`.** It should hold only what is meant to be public: no configurations or data from work, no local paths, no keys.
+
+### 9.5 A trial at the real address
+
+On the Free plan, GitHub Pages publishes only public repositories. On a paid plan, a site from a private repository is still public to anyone who has its address. A private trial on Pages itself is therefore not possible. There are two ways:
+
+- **An unannounced preview** (recommended). When Flukt, Rigg and WebFlukt go public, deploy WebFlukt to Pages with a "Preview" label and a `noindex` tag, which keeps search engines out. Test it at its real `https://` address on the computer and on phones. Run the browser tests against that address too, with `BASE_URL` set to `https://cstausland.github.io/webflukt/`. Fix what turns up, then remove the label and the tag and link to the site.
+- **A private staging site**, if a trial is wanted before anything is public, or with a few invited testers: Cloudflare Pages behind Cloudflare Access, which lets in only named email addresses (free for up to 50 people). It needs a Cloudflare account and is not needed otherwise.
+
+### 9.6 Automated builds
+
+While the repository is private, it shares GitHub Actions' free minutes with Flukt and Rigg, and those minutes have already run out twice. So the tests run on this computer first. A push runs only `npm run check`, the unit tests and the browser tests in Chromium, on Linux. All three browsers run when started by hand, once per part. Pushes that change only documents run nothing. Once the repository is public, its runs on GitHub's standard runners cost no minutes.
+
+## 10. Publishing on GitHub Pages
+
+- A workflow builds the site, runs the tests and deploys it with GitHub's own Pages actions (`actions/upload-pages-artifact`, `actions/deploy-pages`). A version tag (`v0.1.0`) or a manual start runs it, and the repository's Pages source is set to "GitHub Actions". The workflow is added when the repository goes public.
+- The address is `https://cstausland.github.io/webflukt/`. A domain of its own can come later, perhaps with Flukt's documentation site.
+- Pages serves `.wasm` files with the right type, so the browser compiles the module while it downloads.
+- Pages tells browsers to keep files for 10 minutes. Vite gives the app's files names that change with their content, and Flukt's files sit under a folder named after Flukt's version and revision, so a new release never mixes with an old one in a browser's cache.
+- A site may hold 1 GB, and a single file in Git must be smaller than 100 MB. The data extracts of section 6 stay far below both.
+- Going back to an earlier version means running the workflow on that version's tag.
+
+## 11. Out of scope
+
+- A server, accounts, or storing projects anywhere but the user's own browser and files.
+- Plugins, which need native libraries.
+- Working offline after the first visit (a service worker). Possible later.
+- A desktop app. Perhaps later, as the same app in a webview such as Tauri, as Rigg's design note describes.
+- Rigg's templates. Perhaps later as forms in WebFlukt, since Rigg's core is to compile to WebAssembly too (question 10).
+
+## 12. Questions for review
+
+1. **Name.** Decided on 27 November 2026: **WebFlukt**, as a working name. The repository, the folder and the package are `webflukt`.
+2. **Repository.** Decided on 27 November 2026: a private repository of its own, `cstausland/webflukt`, made public at about the same time as Flukt and Rigg.
+3. **Hosting.** GitHub Pages from the public repository, deployed by a workflow on version tags (section 10). *Recommended.*
+4. **Tools.** TypeScript, Vite, React, Monaco and uPlot (section 3). *Recommended.* Svelte and CodeMirror would be lighter, but with less ready support for JSON Schema in the editor.
+5. **Flukt's files kept in the repository** (section 8), rather than fetched from Flukt's releases. *Recommended* while Flukt is private; to be looked at again when Flukt publishes releases.
+6. **Desktop first** (section 1). *Recommended.*
+7. **The trial at the real address:** an unannounced preview on Pages (section 9.5) rather than a private staging site. *Recommended.*
+8. **Data files.** Hosted extracts, refreshed with each release (section 6), once each source is known to allow copies. *Recommended.*
+9. **Monte Carlo** in a pool of workers, one run at a time per worker (section 7, item 6), not a threaded build. *Recommended.*
+10. **Rigg in WebFlukt.** To be decided later, once Rigg's core exists.
+11. **Licence.** MIT, like Flukt and Rigg. *Recommended.*
+
+## 13. Plan
+
+**Part 1: the skeleton.**
+- The project, with its tests and automated builds.
+- Flukt's files in `vendor/flukt/`, with the update script.
+- The worker and its typed interface.
+- Monaco with the schemas, and the examples.
+- Run and Stop, the status and the events.
+- One chart of recorded columns.
+
+Flukt needs item 1 of section 7.
+
+**Part 2: variables and charts.**
+- The variable panel with the app's recorder.
+- Several charts, any x axis, units, earlier runs, event lines and downloads.
+- Completion of variable names, and errors marked at their place in the editor.
+
+Flukt needs items 2 to 5 of section 7.
+
+**Part 3: projects.**
+- Several files per project, kept in the browser.
+- Zip files in and out, folders dropped onto the page, share links.
+- The hosted data files, and the licences page.
+
+**Part 4: going public.** With Flukt and Rigg:
+- the checks of section 9.4;
+- the Pages workflow;
+- the preview at the real address (section 9.5);
+- then the announcement.
+
+**Later:**
+- groups, with a series per member;
+- Monte Carlo across workers (section 7, item 6);
+- a view of linear models and their modes;
+- a ground track or 3D view;
+- perhaps Rigg's forms.
