@@ -1,6 +1,6 @@
 # WebFlukt, Flukt in the browser: design
 
-Status: a proposal for review, 27 November 2026. Nothing is built yet. Sections 12 and 13 hold the questions and the plan.
+Status: a proposal for review, 27 November 2026; questions 1, 2, 4, 5, 6 and 11 decided on 27 and 28 November. Nothing is built yet. Sections 12 and 13 hold the questions and the plan.
 
 **WebFlukt** (a working name) is a web app for Flukt. The user edits a Flukt configuration, runs it in the browser with Flukt compiled to WebAssembly, picks the variables to look at and sees them plotted. Changing a number and running again takes well under a second for most examples, so the app is a place to try Flukt, to learn it and to explore a design.
 
@@ -210,14 +210,14 @@ While the repository is private, it shares GitHub Actions' free minutes with Flu
 1. **Name.** Decided on 27 November 2026: **WebFlukt**, as a working name. The repository, the folder and the package are `webflukt`.
 2. **Repository.** Decided on 27 November 2026: a private repository of its own, `cstausland/webflukt`, made public at about the same time as Flukt and Rigg.
 3. **Hosting.** GitHub Pages from the public repository, deployed by a workflow on version tags (section 10). *Recommended.*
-4. **Tools.** TypeScript, Vite, React, Monaco and uPlot (section 3). *Recommended.* Svelte and CodeMirror would be lighter, but with less ready support for JSON Schema in the editor.
-5. **Flukt's files kept in the repository** (section 8), rather than fetched from Flukt's releases. *Recommended* while Flukt is private; to be looked at again when Flukt publishes releases.
-6. **Desktop first** (section 1). *Recommended.*
+4. **Tools.** Decided on 28 November 2026: TypeScript, Vite, React, Monaco and uPlot (section 3). Svelte and CodeMirror would be lighter, but with less ready support for JSON Schema in the editor.
+5. **Flukt's files kept in the repository** (section 8), rather than fetched from Flukt's releases. Decided on 28 November 2026, while Flukt is private; to be looked at again when Flukt publishes releases.
+6. **Desktop first** (section 1). Decided on 28 November 2026.
 7. **The trial at the real address:** an unannounced preview on Pages (section 9.5) rather than a private staging site. *Recommended.*
 8. **Data files.** Hosted extracts, refreshed with each release (section 6), once each source is known to allow copies. *Recommended.*
 9. **Monte Carlo** in a pool of workers, one run at a time per worker (section 7, item 6), not a threaded build. *Recommended.*
 10. **Rigg in WebFlukt.** To be decided later, once Rigg's core exists.
-11. **Licence.** MIT, like Flukt and Rigg. *Recommended.*
+11. **Licence.** Decided on 28 November 2026: MIT, like Flukt and Rigg.
 
 ## 13. Plan
 
