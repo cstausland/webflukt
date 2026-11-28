@@ -35,7 +35,7 @@ Everything runs on the visitor's computer. No server does more than hand out the
 ## 4. The interface
 
 ```
-┌ Examples ▾ │ main.jsonc │ vehicle.jsonc ┬─ Variables ───────┬─ Charts ──────────────────┐
+┌ Examples ▾ │ main.jsonc │ vehicle.jsonc ┬─ Outputs ─────────┬─ Charts ──────────────────┐
 │ {                                       │ filter...         │ geo.altitude [km] vs time │
 │   "run": { ... },                       │ ▾ geo             │  current run ──           │
 │   "record": { ... }                     │   [x] altitude  m │  previous run ┄┄          │
@@ -56,8 +56,9 @@ The panels can be resized. A narrow screen shows one at a time.
 - **Checking while typing.** Shortly after typing stops, the worker sets the model up without running it. Flukt's errors name the place in the configuration, and the editor marks it there.
 - Ctrl+Enter runs.
 
-### 4.2 Variables
+### 4.2 Outputs
 
+- **The name.** The panel lists what a run gives, for plotting. It is called Outputs, as in Flukt's reference and `flukt fmu`, to keep it apart from two inputs: the configuration's `"variables"` section, which is edited in the editor, and parameters, the values a configuration sets.
 - A recording holds only what a recorder records. The panel therefore lists every variable of the model, as soon as it is set up, grouped by prefix (`geo`, `aero`, `state` and so on), with unit, description and a filter.
 - At run time the app adds a recorder of its own with the ticked variables, and ticking one that was not recorded runs again. The user's text is not changed. A button copies that recorder into the configuration, for those who want to keep it.
 - The configuration's own recorders are listed too, and their columns plot like any other.
@@ -232,7 +233,7 @@ While the repository is private, it shares GitHub Actions' free minutes with Flu
 Flukt needs item 1 of section 7.
 
 **Part 2: variables and charts.**
-- The variable panel with the app's recorder.
+- The Outputs panel with the app's recorder.
 - Several charts, any x axis, units, earlier runs, event lines and downloads.
 - Completion of variable names, and errors marked at their place in the editor.
 
