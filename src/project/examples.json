@@ -1,0 +1,15 @@
+{
+  "$comment": "The examples WebFlukt offers, from Flukt's examples folder. scripts/update-flukt.ts copies each with the files it reads, and makes the reference results of native Flukt. x and y are the columns plotted first.",
+  "examples": [
+    { "file": "flat_earth_rocket.jsonc", "title": "Small rocket over a flat Earth", "x": "time", "y": "geo.altitude" },
+    { "file": "six_dof_rocket.jsonc", "title": "Rocket in a crosswind, six degrees of freedom", "x": "time", "y": "aero.alpha_total" },
+    { "file": "controlled_rocket.jsonc", "title": "Rocket with a pitch autopilot", "x": "time", "y": "body.pitch" },
+    { "file": "lua_recovery.jsonc", "title": "Parachute recovery written in Lua", "x": "time", "y": "geo.altitude" },
+    { "file": "five_phase_rocket.jsonc", "title": "Two-burn rocket in five phases", "x": "time", "y": "geo.altitude" },
+    { "file": "launch_to_orbit.jsonc", "title": "Two-stage launch into a 200 km orbit", "x": "time", "y": "geo.altitude" },
+    { "file": "satellite_orbit.jsonc", "title": "Satellite in low orbit for a day", "x": "time", "y": "geo.altitude" },
+    { "file": "lunar_orbit.jsonc", "title": "Probe in orbit around the Moon", "x": "time", "y": "geo.altitude" },
+    { "file": "f16.jsonc", "title": "NASA F-16, trimmed level flight", "x": "time", "y": "geo.altitude" },
+    { "file": "f16_circle.jsonc", "title": "NASA F-16 circling the North Pole", "x": "time", "y": "body.roll" }
+  ]
+}

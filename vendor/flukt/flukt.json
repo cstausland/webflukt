@@ -1,0 +1,121 @@
+{
+  "$comment": "Written by scripts/update-flukt.ts; do not edit.",
+  "flukt": {
+    "version": "0.1.0",
+    "revision": "3e5e3644781d"
+  },
+  "emscripten": "4.0.10",
+  "examples": {
+    "flat_earth_rocket.jsonc": [
+      "data/small_motor.csv",
+      "data/small_rocket_cd.csv",
+      "flat_earth_rocket.jsonc"
+    ],
+    "six_dof_rocket.jsonc": [
+      "six_dof_rocket.jsonc",
+      "vehicles/example_rocket/checks/ballistic.jsonc",
+      "vehicles/example_rocket/checks/ballistic_reference.csv",
+      "vehicles/example_rocket/data/drag_coefficient.csv",
+      "vehicles/example_rocket/data/motor.csv",
+      "vehicles/example_rocket/vehicle.jsonc"
+    ],
+    "controlled_rocket.jsonc": [
+      "controlled_rocket.jsonc",
+      "six_dof_rocket.jsonc",
+      "vehicles/example_rocket/checks/ballistic.jsonc",
+      "vehicles/example_rocket/checks/ballistic_reference.csv",
+      "vehicles/example_rocket/data/drag_coefficient.csv",
+      "vehicles/example_rocket/data/motor.csv",
+      "vehicles/example_rocket/vehicle.jsonc"
+    ],
+    "lua_recovery.jsonc": [
+      "data/small_motor.csv",
+      "flat_earth_rocket.jsonc",
+      "lua/recovery.lua",
+      "lua_recovery.jsonc"
+    ],
+    "five_phase_rocket.jsonc": [
+      "data/small_motor.csv",
+      "data/small_rocket_cd.csv",
+      "five_phase_rocket.jsonc"
+    ],
+    "launch_to_orbit.jsonc": [
+      "launch_to_orbit.jsonc",
+      "vehicles/example_launcher/checks/ascent.jsonc",
+      "vehicles/example_launcher/checks/ascent_reference.csv",
+      "vehicles/example_launcher/data/drag_coefficient.csv",
+      "vehicles/example_launcher/vehicle.jsonc"
+    ],
+    "satellite_orbit.jsonc": [
+      "data/gem_t1_8x8.gfc",
+      "satellite_orbit.jsonc",
+      "vehicles/example_satellite/vehicle.jsonc"
+    ],
+    "lunar_orbit.jsonc": [
+      "lunar_orbit.jsonc"
+    ],
+    "f16.jsonc": [
+      "f16.jsonc",
+      "vehicles/f16/checks/level_flight.jsonc",
+      "vehicles/f16/checks/level_flight_reference.csv",
+      "vehicles/f16/data/f16_aero.jsonc",
+      "vehicles/f16/data/f16_control.jsonc",
+      "vehicles/f16/data/f16_gnc.jsonc",
+      "vehicles/f16/data/f16_inertia.jsonc",
+      "vehicles/f16/data/f16_prop.jsonc",
+      "vehicles/f16/vehicle.jsonc"
+    ],
+    "f16_circle.jsonc": [
+      "f16.jsonc",
+      "f16_circle.jsonc",
+      "vehicles/f16/checks/level_flight.jsonc",
+      "vehicles/f16/checks/level_flight_reference.csv",
+      "vehicles/f16/data/f16_aero.jsonc",
+      "vehicles/f16/data/f16_control.jsonc",
+      "vehicles/f16/data/f16_gnc.jsonc",
+      "vehicles/f16/data/f16_inertia.jsonc",
+      "vehicles/f16/data/f16_prop.jsonc",
+      "vehicles/f16/vehicle.jsonc"
+    ]
+  },
+  "files": {
+    "examples/controlled_rocket.jsonc": "226cd856cf5f3fc089362442ca84089f2f072605096610439016c37bbb2120e3",
+    "examples/data/gem_t1_8x8.gfc": "fd0d8dd9ce7def833f204ed52babdca5b5e1ce2601d50446613fbb5e5b887cec",
+    "examples/data/small_motor.csv": "b0a06110b8ba4e53fe22c8e9e578ca82114bd2421b6616e28b3d8dbe4a954264",
+    "examples/data/small_rocket_cd.csv": "fb6ecba4b0a4fcd3030d9ad2e1f1f0f60662da91435da2a62ad4da44fb98be8f",
+    "examples/f16.jsonc": "b95363743907ddb574e3f9b487ffc58c42119cd841815994eb28857efcea20c5",
+    "examples/f16_circle.jsonc": "0f70762ea5bcef0019f35e878fc98af226a18c4e4164a591a4915096744d61a1",
+    "examples/five_phase_rocket.jsonc": "e8cd150c13acf6d271e199a5cc312a66b152e80ab33e476ad0961f270c715a95",
+    "examples/flat_earth_rocket.jsonc": "7ae0794010123a025a4b3f2b472c2793fea6f4b3e9156f7aef55ae7b46bba63b",
+    "examples/launch_to_orbit.jsonc": "4e383fb574c93cebff36782d3b33a2804169607a15a925732a047abfd5390852",
+    "examples/lua/recovery.lua": "e6167b45f0facc1296407bfe015b2dadbaffdc5420b1481659e290665d54b4ef",
+    "examples/lua_recovery.jsonc": "87901696f19d8dbc3188d36cd2f39bad6e828c0c35f61f7399905f5f87f12937",
+    "examples/lunar_orbit.jsonc": "3138ab5bf119bd1997d3beb23933efc048fa61d850319c89b883595cea7498e7",
+    "examples/satellite_orbit.jsonc": "51569bc26efd61990d8c462a6a5d64dc6a4e4e25003906f55990aa16278a49ab",
+    "examples/six_dof_rocket.jsonc": "2abac1e00535c7c3699e8ece7283a3430e3f60ead56c392aeb632ba89450b01d",
+    "examples/vehicles/example_launcher/checks/ascent.jsonc": "1c37bcaeadbe07919874df85f898a92f9b64b7b56814bc3171e4d49638d76232",
+    "examples/vehicles/example_launcher/checks/ascent_reference.csv": "6606a1e3327f40426144f444cdd4ec75f7d8b828f8948f0d8e217726f9ec8237",
+    "examples/vehicles/example_launcher/data/drag_coefficient.csv": "3a170fee95e26de0d6b4def3fd538297f1916cc3824c8c7ca6150a47209b6c27",
+    "examples/vehicles/example_launcher/vehicle.jsonc": "c11b3f7cd436e137f12042c57ee2efc2595c20c83e10ce35a7a96f2b9471a149",
+    "examples/vehicles/example_rocket/checks/ballistic.jsonc": "2c82c6aba2315fdd3d5ebfef967c58fd07b73bdd60afc7eb53dc2b257e4a6288",
+    "examples/vehicles/example_rocket/checks/ballistic_reference.csv": "7d4f5e61ef7285977e146f6b9ccede8545a36b817ecbd266434e2c7ee8c45a94",
+    "examples/vehicles/example_rocket/data/drag_coefficient.csv": "fb6ecba4b0a4fcd3030d9ad2e1f1f0f60662da91435da2a62ad4da44fb98be8f",
+    "examples/vehicles/example_rocket/data/motor.csv": "b0a06110b8ba4e53fe22c8e9e578ca82114bd2421b6616e28b3d8dbe4a954264",
+    "examples/vehicles/example_rocket/vehicle.jsonc": "6439d17df9fd9e60a3ad2e862bcee659d230cdc040b376ebfd2cc9e73dad1b80",
+    "examples/vehicles/example_satellite/vehicle.jsonc": "d88a4e15ea1da7fca10ccbf258e786b8c49d5ee52ecc2326b5c3a0d65bc25ae2",
+    "examples/vehicles/f16/checks/level_flight.jsonc": "00cbd7b8bb9ab3b7eb1a7e6ca163af1939b047737eb91a8af8b11567d72a2d55",
+    "examples/vehicles/f16/checks/level_flight_reference.csv": "f7951cb0c4b5b5b68f1a2947b6f0dc8c37d406fe1956c852d148ef4999039c58",
+    "examples/vehicles/f16/data/f16_aero.jsonc": "6a47db591a1899d1a6df4451551af1172854fc1eb45c9ee2011cf93886fc2681",
+    "examples/vehicles/f16/data/f16_control.jsonc": "bd1223b05ec5564f84e99cf2ac9520010d4128d7d3c23738d41c35652e029e9f",
+    "examples/vehicles/f16/data/f16_gnc.jsonc": "625c3936d59073175033d810ce2c625ae906d5078fa4725ef23ec22af0af97c0",
+    "examples/vehicles/f16/data/f16_inertia.jsonc": "233fa4eae7fa4c87b6469dded325c781fe8f9fcd4cbc45b992b22dee99615bbd",
+    "examples/vehicles/f16/data/f16_prop.jsonc": "505945d4c384e2d1ae11c870b90526c975d6979650a9efc267d72b59e1d5f0d7",
+    "examples/vehicles/f16/vehicle.jsonc": "e09383e3a63e8a892b73b5fb9ec4f2e7e802da2073de16546b1a1c1e6161dd24",
+    "flukt.d.ts": "97e65af6acb4bacdecc8ae02f695bbe36ad46b3b39c19df0ad5a25244835745b",
+    "flukt.js": "31f5dcf6d89bb5b781cfbf49bdc97c5251ce79a63d45fbdf96a5bd2f41d729b6",
+    "flukt.wasm": "38cf4831c23739c6dfe182575a4b218e51c1f71deb9395795ae777a64f82827b",
+    "schema/flukt-group.schema.json": "780536434a76a7e712f5dcfd0d68d386b33a7465ba56c00cdc2a44d9e5b79b87",
+    "schema/flukt-vehicle.schema.json": "0137e89be2c19508052082615d27a3fa7389f7d13b65d31645a723c675f72124",
+    "schema/flukt.schema.json": "be9764aed5c085d53f79e45d0a7b76e19c18df2ec0e2cec40cae80bf8dde00c0"
+  }
+}
