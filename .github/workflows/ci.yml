@@ -1,0 +1,71 @@
+# Checks, unit tests, the build and the browser tests (design note, section 9.6).
+#
+# While the repository is private it shares GitHub Actions' free minutes with Flukt and Rigg, so
+# a push runs the browser tests in Chromium only, on Linux; all three browsers run when started by
+# hand (Actions > CI > Run workflow, browsers: all), once per part. Pushes that change only
+# documents run nothing.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "docs/**", "LICENSE", ".gitignore", ".gitattributes"]
+  pull_request:
+    paths-ignore: ["**.md", "docs/**", "LICENSE", ".gitignore", ".gitattributes"]
+  workflow_dispatch:
+    inputs:
+      browsers:
+        description: "Browser tests in Chromium only, or in Chromium, Firefox and WebKit"
+        type: choice
+        default: all
+        options: [chromium, all]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Check, test and build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      ALL_BROWSERS: ${{ github.event_name == 'workflow_dispatch' && inputs.browsers == 'all' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - name: TypeScript and ESLint
+        run: npm run check
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: Install the browsers
+        run: |
+          if [ "$ALL_BROWSERS" = true ]; then
+            npx playwright install --with-deps chromium firefox webkit
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Browser tests
+        run: |
+          if [ "$ALL_BROWSERS" = true ]; then
+            npx playwright test
+          else
+            npx playwright test --project=chromium
+          fi
+      - name: Keep the traces of failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-results
+          path: test-results/
+          retention-days: 7
