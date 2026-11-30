@@ -2,23 +2,46 @@
 // in here: the worker uses it, and the tests drive it from Node.js with the same module.
 
 import type { MainModule, Model, Simulation } from "../../vendor/flukt/flukt.js";
-import type { CheckResult, Progress, Project, Recording, RunResult, RunStatus } from "./types";
+import { withAppRecorder } from "./recorder";
+import type {
+  CheckResult, ErrorPlace, Progress, Project, Recording, RunRequest, RunResult, RunStatus,
+} from "./types";
 
 export interface RunHooks {
   /** A clock in milliseconds. */
   now(): number;
   /** The time a slice of the run may take, in milliseconds, before the run pauses. */
   sliceMs: number;
-  /** Called after each slice, with how far the run got. */
+  /** Called after each slice, with how far the run got and the rows recorded since. */
   progress(progress: Progress): void;
   /** Lets other work happen between slices, such as a request to stop. */
   pause(): Promise<void>;
   /** Asked before each slice. */
   stopRequested(): boolean;
+  /** Takes the model and the simulation when the run ends, instead of their being deleted. */
+  keep?(model: Model, sim: Simulation): void;
 }
 
 export function errorMessage(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
+}
+
+/**
+ * The place Flukt gives with an error in a configuration, in `error.place` (design note,
+ * section 7, item 4). Not the error's own `line` and `column`: in Safari, those are where in
+ * Flukt's script the error was made.
+ */
+export function placeOf(e: unknown): ErrorPlace {
+  const place: ErrorPlace = {};
+  const given = e instanceof Error ? (e as Error & { place?: unknown }).place : undefined;
+  if (typeof given !== "object" || given === null) return place;
+  const x = given as Record<string, unknown>;
+  if (typeof x.where === "string") place.where = x.where;
+  if (typeof x.pointer === "string") place.pointer = x.pointer;
+  if (typeof x.exact === "boolean") place.exact = x.exact;
+  if (typeof x.line === "number") place.line = x.line;
+  if (typeof x.column === "number") place.column = x.column;
+  return place;
 }
 
 /** The folder of the main file, against which the paths in it are read. */
@@ -33,28 +56,49 @@ function mainText(project: Project): string {
   return text;
 }
 
-function setUp(flukt: MainModule, project: Project): { model: Model; sim: Simulation } {
-  const model = flukt.Model.fromText(mainText(project), {
-    files: project.files,
-    baseDir: baseDir(project),
-  });
+interface SetUp {
+  model: Model;
+  sim: Simulation;
+  appRecorder: string | null;
+}
+
+function setUp(flukt: MainModule, project: Project, record: string[]): SetUp {
+  const options = { files: project.files, baseDir: baseDir(project) };
+  const text = mainText(project);
+  let model: Model | null = null;
+  let appRecorder: string | null = null;
+  const added = record.length > 0 ? withAppRecorder(text, record) : null;
+  if (added) {
+    try {
+      model = flukt.Model.fromObject(added.config, options);
+      appRecorder = added.recorder;
+    } catch (e) {
+      // A mistake in the app's own recorder, such as a variable this configuration does not
+      // have, is not the user's: set the configuration up without it. Any other mistake is
+      // reported as it is.
+      const where = placeOf(e).where ?? "";
+      if (!new RegExp(`record\\.${added.recorder}\\b`).test(where)) throw e;
+    }
+  }
+  model ??= flukt.Model.fromText(text, options);
   try {
-    return { model, sim: model.simulation() };
+    return { model, sim: model.simulation(), appRecorder };
   } catch (e) {
     model.delete();
     throw e;
   }
 }
 
-/** Sets the configuration up as a run would, without running it. */
+/** Sets the configuration up as a run would, without running it, and lists its variables. */
 export function check(flukt: MainModule, project: Project): CheckResult {
   try {
-    const { model, sim } = setUp(flukt, project);
+    const { model, sim } = setUp(flukt, project, []);
+    const variables = model.variableInfo();
     sim.delete();
     model.delete();
-    return { ok: true };
+    return { ok: true, variables };
   } catch (e) {
-    return { ok: false, error: errorMessage(e) };
+    return { ok: false, error: errorMessage(e), place: placeOf(e) };
   }
 }
 
@@ -68,22 +112,40 @@ function phaseOf(sim: Simulation): string {
 
 /**
  * Runs the configuration step by step, in slices of about `hooks.sliceMs`, until it finishes,
- * fails or is stopped. The model and the simulation are deleted before it returns.
+ * fails or is stopped, with the app's recorder of `request.record` added. The model and the
+ * simulation are deleted at the end, unless `hooks.keep` takes them.
  */
-export async function run(flukt: MainModule, project: Project, hooks: RunHooks): Promise<RunResult> {
+export async function run(flukt: MainModule, request: RunRequest, hooks: RunHooks): Promise<RunResult> {
   const start = hooks.now();
-  let setup: { model: Model; sim: Simulation };
+  let setup: SetUp;
   try {
-    setup = setUp(flukt, project);
+    setup = setUp(flukt, request.project, request.record);
   } catch (e) {
     return {
-      status: "invalid", message: errorMessage(e), time: 0, phase: "",
-      setupMs: hooks.now() - start, runMs: 0, statistics: null, events: [], recordings: {}, output: [],
+      status: "invalid", message: errorMessage(e), place: placeOf(e), time: 0, phase: "",
+      setupMs: hooks.now() - start, runMs: 0, statistics: null, events: [], recordings: {},
+      appRecorder: null, variables: [], output: [],
     };
   }
-  const { model, sim } = setup;
+  const { model, sim, appRecorder } = setup;
   const setupMs = hooks.now() - start;
   let runMs = 0;
+
+  // The rows each recorder wrote since they were last passed on.
+  const passed: Record<string, number> = {};
+  const newRows = (): Record<string, Recording> => {
+    const rows: Record<string, Recording> = {};
+    for (const name of sim.recorderNames()) {
+      const from = passed[name] ?? 0;
+      const r = sim.results(name, from);
+      if (r.rows > 0) {
+        rows[name] = r;
+        passed[name] = from + r.rows;
+      }
+    }
+    return rows;
+  };
+
   try {
     let status: RunStatus | "running" = sim.status;
     let message = "";
@@ -99,7 +161,7 @@ export async function run(flukt: MainModule, project: Project, hooks: RunHooks):
           status = sim.step();
         } while (status === "running" && hooks.now() - sliceStart < hooks.sliceMs);
         runMs += hooks.now() - sliceStart;
-        hooks.progress({ time: sim.time, phase: phaseOf(sim) });
+        hooks.progress({ time: sim.time, phase: phaseOf(sim), rows: newRows() });
         if (status === "running") await hooks.pause();
       }
       if (status !== "stopped") message = sim.message;
@@ -111,11 +173,16 @@ export async function run(flukt: MainModule, project: Project, hooks: RunHooks):
     const recordings: Record<string, Recording> = {};
     for (const name of sim.recorderNames()) recordings[name] = sim.results(name);
     return {
-      status, message, time: sim.time, phase: phaseOf(sim), setupMs, runMs,
-      statistics: sim.statistics(), events: sim.events(), recordings, output: [],
+      status, message, place: null, time: sim.time, phase: phaseOf(sim), setupMs, runMs,
+      statistics: sim.statistics(), events: sim.events(), recordings, appRecorder,
+      variables: model.variableInfo(), output: [],
     };
   } finally {
-    sim.delete();
-    model.delete();
+    if (hooks.keep) {
+      hooks.keep(model, sim);
+    } else {
+      sim.delete();
+      model.delete();
+    }
   }
 }

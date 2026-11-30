@@ -6,7 +6,7 @@ import { performance } from "node:perf_hooks";
 import createFlukt from "../../vendor/flukt/flukt.js";
 import type { MainModule } from "../../vendor/flukt/flukt.js";
 import type { RunHooks } from "../../src/engine/runner";
-import type { Project } from "../../src/engine/types";
+import type { Progress, Project } from "../../src/engine/types";
 
 export const root = resolve(import.meta.dirname, "..", "..");
 export const vendor = join(root, "vendor", "flukt");
@@ -60,16 +60,19 @@ export function allExampleFiles(): Record<string, string> {
   return files;
 }
 
-/** Hooks for a run without pauses, as long as `stopAfter` slices allow. */
+/** Hooks for a run without pauses, as long as `stopAfter` slices allow, that keep the progress. */
 export function hooks(options: { sliceMs?: number; stopAfterSlices?: number } = {}): RunHooks & {
   slices: number;
+  progresses: Progress[];
 } {
   const h = {
     slices: 0,
+    progresses: [] as Progress[],
     now: () => performance.now(),
     sliceMs: options.sliceMs ?? 50,
-    progress() {
+    progress(p: Progress) {
       ++h.slices;
+      h.progresses.push(p);
     },
     pause: () => Promise.resolve(),
     stopRequested: () => options.stopAfterSlices !== undefined && h.slices >= options.stopAfterSlices,

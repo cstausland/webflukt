@@ -1,6 +1,6 @@
 // What the engine takes and gives: shared by the page, the worker and the tests.
 
-import type { Simulation } from "../../vendor/flukt/flukt.js";
+import type { MainModule, Model, Simulation } from "../../vendor/flukt/flukt.js";
 
 /** The files of a configuration: the main file and every file it reads, by the paths it uses. */
 export interface Project {
@@ -13,6 +13,23 @@ export interface Project {
 export type Recording = ReturnType<Simulation["results"]>;
 export type FluktEvent = ReturnType<Simulation["events"]>[number];
 export type Statistics = ReturnType<Simulation["statistics"]>;
+/** A variable with its shape, origin, unit and description. */
+export type VariableInfo = ReturnType<Model["variableInfo"]>[number];
+export type RecordingFormat = "json" | "csv" | "parquet" | "mat";
+export type FluktReference = ReturnType<MainModule["reference"]>;
+
+/** Where Flukt says an error in a configuration is (all absent for other errors). */
+export interface ErrorPlace {
+  /** The place as Flukt's message names it, such as "setup.models.drag.cd". */
+  where?: string;
+  /** A JSON pointer into the main configuration, as far as the configuration holds the place. */
+  pointer?: string;
+  /** Whether the configuration holds the whole place. */
+  exact?: boolean;
+  /** For text that is not JSON: where reading stopped. */
+  line?: number;
+  column?: number;
+}
 
 /**
  * How a run ended:
@@ -27,11 +44,21 @@ export interface Progress {
   /** Simulated time, in seconds. */
   time: number;
   phase: string;
+  /** The rows each recorder wrote since the last progress (or the start). */
+  rows: Record<string, Recording>;
+}
+
+export interface RunRequest {
+  project: Project;
+  /** Variables for the app's own recorder; none adds no recorder. */
+  record: string[];
 }
 
 export interface RunResult {
   status: RunStatus;
   message: string;
+  /** Where the configuration is wrong, when it is invalid. */
+  place: ErrorPlace | null;
   /** Simulated time at the end, in seconds. */
   time: number;
   phase: string;
@@ -42,13 +69,27 @@ export interface RunResult {
   events: FluktEvent[];
   /** The recordings by recorder name, as far as the run got. */
   recordings: Record<string, Recording>;
+  /** The name of the app's own recorder among the recordings, if it had one. */
+  appRecorder: string | null;
+  /** The variables of the model, once it was set up. */
+  variables: VariableInfo[];
   /** Text the run printed, from Lua scripts for example. */
   output: string[];
 }
 
-export type CheckResult = { ok: true } | { ok: false; error: string };
+export type CheckResult =
+  | { ok: true; variables: VariableInfo[] }
+  | { ok: false; error: string; place: ErrorPlace };
 
 export interface FluktInfo {
   version: string;
   revision: string;
+  /** Flukt's built-in variables, as its reference describes them. */
+  builtins: VariableInfo[];
+}
+
+/** A conversion from one unit to another: value × scale + offset. */
+export interface UnitConversion {
+  scale: number;
+  offset: number;
 }

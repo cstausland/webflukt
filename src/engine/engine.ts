@@ -4,7 +4,9 @@
 import wasmUrl from "../../vendor/flukt/flukt.wasm?url";
 import FluktWorker from "./worker?worker";
 import type { FromWorker, ToWorker } from "./protocol";
-import type { CheckResult, FluktInfo, Progress, Project, RunResult } from "./types";
+import type {
+  CheckResult, FluktInfo, Progress, Project, RecordingFormat, RunRequest, RunResult, UnitConversion,
+} from "./types";
 
 /** How long a run may take, in milliseconds, between two chances to stop it. */
 const sliceMs = 40;
@@ -17,13 +19,15 @@ export interface RunHandle {
 }
 
 interface PendingRun {
-  resolve(result: RunResult): void;
-  onProgress(progress: Progress): void;
+  resolve: (result: RunResult) => void;
+  onProgress: (progress: Progress) => void;
   stopTimer?: ReturnType<typeof setTimeout>;
 }
 
-interface PendingCheck {
-  resolve(result: CheckResult): void;
+/** A request answered by one message: a check, a recording or a conversion. */
+interface Pending {
+  resolve: (message: FromWorker) => void;
+  reject: (error: Error) => void;
 }
 
 async function compile(url: string): Promise<WebAssembly.Module> {
@@ -37,21 +41,22 @@ async function compile(url: string): Promise<WebAssembly.Module> {
   }
 }
 
-function stoppedResult(message: string): RunResult {
+function endedResult(status: "stopped" | "failed", message: string): RunResult {
   return {
-    status: "stopped", message, time: 0, phase: "", setupMs: 0, runMs: 0, statistics: null,
-    events: [], recordings: {}, output: [],
+    status, message, place: null, time: 0, phase: "", setupMs: 0, runMs: 0, statistics: null,
+    events: [], recordings: {}, appRecorder: null, variables: [], output: [],
   };
 }
 
 export class Engine {
-  /** Flukt's version and Git revision. */
-  info: FluktInfo = { version: "", revision: "" };
+  /** Flukt's version, Git revision and built-in variables. */
+  info: FluktInfo = { version: "", revision: "", builtins: [] };
 
   private worker: Worker | null = null;
   private nextId = 1;
   private runs = new Map<number, PendingRun>();
-  private checks = new Map<number, PendingCheck>();
+  private requests = new Map<number, Pending>();
+  private conversions = new Map<string, Promise<UnitConversion | null>>();
   private ready: Promise<FluktInfo> = Promise.resolve(this.info);
 
   private constructor(private readonly module: WebAssembly.Module) {}
@@ -87,27 +92,23 @@ export class Engine {
   }
 
   private receive(m: FromWorker): void {
-    if (m.type === "checked") {
-      this.checks.get(m.id)?.resolve(m.result);
-      this.checks.delete(m.id);
-    } else if (m.type === "progress") {
+    if (m.type === "ready") return;
+    if (m.type === "progress") {
       this.runs.get(m.id)?.onProgress(m.progress);
-    } else if (m.type === "done") {
-      const run = this.runs.get(m.id);
-      if (run) {
-        clearTimeout(run.stopTimer);
-        this.runs.delete(m.id);
-        run.resolve(m.result);
-      }
-    } else if (m.type === "error" && m.id !== null) {
-      const message = m.message;
-      this.checks.get(m.id)?.resolve({ ok: false, error: message });
-      this.checks.delete(m.id);
-      const run = this.runs.get(m.id);
-      if (run) {
-        this.runs.delete(m.id);
-        run.resolve({ ...stoppedResult(message), status: "failed" });
-      }
+      return;
+    }
+    const run = m.id === null ? undefined : this.runs.get(m.id);
+    if (run && m.id !== null && (m.type === "done" || m.type === "error")) {
+      clearTimeout(run.stopTimer);
+      this.runs.delete(m.id);
+      run.resolve(m.type === "done" ? m.result : endedResult("failed", m.message));
+      return;
+    }
+    const request = m.id === null ? undefined : this.requests.get(m.id);
+    if (request && m.id !== null) {
+      this.requests.delete(m.id);
+      if (m.type === "error") request.reject(new Error(m.message));
+      else request.resolve(m);
     }
   }
 
@@ -117,31 +118,40 @@ export class Engine {
     this.worker = null;
     for (const run of this.runs.values()) {
       clearTimeout(run.stopTimer);
-      run.resolve(stoppedResult(reason));
+      run.resolve(endedResult("stopped", reason));
     }
     this.runs.clear();
-    for (const c of this.checks.values()) c.resolve({ ok: false, error: reason });
-    this.checks.clear();
+    for (const r of this.requests.values()) r.reject(new Error(reason));
+    this.requests.clear();
     this.spawn();
   }
 
-  /** Sets the configuration up as a run would, without running it. */
-  check(project: Project): Promise<CheckResult> {
+  private request(make: (id: number) => ToWorker): Promise<FromWorker> {
     const id = this.nextId++;
-    return new Promise((resolve) => {
-      this.checks.set(id, { resolve });
-      this.post({ type: "check", id, project });
+    return new Promise((resolve, reject) => {
+      this.requests.set(id, { resolve, reject });
+      this.post(make(id));
     });
   }
 
+  /** Sets the configuration up as a run would, without running it, and lists its variables. */
+  async check(project: Project): Promise<CheckResult> {
+    try {
+      const m = await this.request((id) => ({ type: "check", id, project }));
+      return m.type === "checked" ? m.result : { ok: false, error: "no answer", place: {} };
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e), place: {} };
+    }
+  }
+
   /** Runs the configuration. `onProgress` hears how far it got after each slice. */
-  run(project: Project, onProgress: (progress: Progress) => void): RunHandle {
+  run(request: RunRequest, onProgress: (progress: Progress) => void): RunHandle {
     const id = this.nextId++;
     let pending: PendingRun | undefined;
     const result = new Promise<RunResult>((resolve) => {
       pending = { resolve, onProgress };
       this.runs.set(id, pending);
-      this.post({ type: "run", id, project, sliceMs });
+      this.post({ type: "run", id, request, sliceMs });
     });
     return {
       result,
@@ -156,6 +166,27 @@ export class Engine {
         }, stopGraceMs);
       },
     };
+  }
+
+  /** A recording of the last run, in one of Flukt's file formats. */
+  async recording(recorder: string, format: RecordingFormat): Promise<string | Uint8Array> {
+    const m = await this.request((id) => ({ type: "recording", id, recorder, format }));
+    if (m.type !== "recording") throw new Error("no recording came back");
+    return m.data;
+  }
+
+  /** How to convert from one unit to another, or null if Flukt cannot. */
+  conversion(from: string, to: string): Promise<UnitConversion | null> {
+    const key = `${from}\u0000${to}`;
+    let c = this.conversions.get(key);
+    if (!c) {
+      c = this.request((id) => ({ type: "conversion", id, from, to })).then(
+        (m) => (m.type === "conversion" ? m.conversion : null),
+        () => null,
+      );
+      this.conversions.set(key, c);
+    }
+    return c;
   }
 
   dispose(): void {

@@ -1,6 +1,6 @@
 # WebFlukt, Flukt in the browser: design
 
-Status: a proposal for review, 27 November 2026; questions 1, 2, 4, 5, 6 and 11 decided on 27 and 28 November. Nothing is built yet. Sections 12 and 13 hold the questions and the plan.
+Status: questions 1, 2, 4, 5, 6 and 11 decided on 27 and 28 November 2026. Parts 1 and 2 of the plan (section 13) are built, with Flukt's additions of section 7, items 1 to 5. Sections 12 and 13 hold the open questions and the plan.
 
 **WebFlukt** (a working name) is a web app for Flukt. The user edits a Flukt configuration, runs it in the browser with Flukt compiled to WebAssembly, picks the variables to look at and sees them plotted. Changing a number and running again takes well under a second for most examples, so the app is a place to try Flukt, to learn it and to explore a design.
 

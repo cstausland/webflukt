@@ -4,7 +4,7 @@ WebFlukt is [Flukt](https://github.com/cstausland/FRIBS2) in the browser. You ed
 
 WebFlukt is a working name.
 
-**Status:** part 1 of the plan in [docs/design.md](docs/design.md) is built: the editor with Flukt's schema and examples, Run and Stop, the status and the events, and one chart of recorded columns. Parts 2 to 4 (the Outputs panel and more charts, projects, going public) are to come. It will be published on GitHub Pages when Flukt goes public. Where it does less than the design, [docs/simplifications.md](docs/simplifications.md) says so.
+**Status:** parts 1 and 2 of the plan in [docs/design.md](docs/design.md) are built: the editor with Flukt's schema, completion of variable names and errors marked where they are; the examples; Run and Stop; the Outputs panel; several charts with any x axis, units, earlier runs and events; and downloads. Parts 3 and 4 (projects, going public) are to come. It will be published on GitHub Pages when Flukt goes public. Where it does less than the design, [docs/simplifications.md](docs/simplifications.md) says so.
 
 **Licence:** MIT ([LICENSE](LICENSE)).
 

@@ -18,31 +18,78 @@ function lastValue(result: RunResult, column: string): number {
   return data[data.length - 1]!;
 }
 
-test("check sets an example up, and gives Flukt's message for a mistake", () => {
-  const project = exampleProject("flat_earth_rocket.jsonc");
-  expect(check(flukt, project)).toEqual({ ok: true });
+const single = (text: string): Project => ({ main: "main.jsonc", files: { "main.jsonc": text } });
 
-  const misspelt: Project = {
-    main: "main.jsonc",
-    files: { "main.jsonc": '{"format_version": 1, "setup": {"vehicle": {"mas": 1}}}' },
-  };
-  const checked = check(flukt, misspelt);
-  expect(checked.ok).toBe(false);
-  expect(!checked.ok && checked.error).toMatch(/mass/);
+test("check sets an example up and lists its variables, or gives Flukt's message and place", () => {
+  const checked = check(flukt, exampleProject("flat_earth_rocket.jsonc"));
+  expect(checked.ok).toBe(true);
+  const names = checked.ok ? checked.variables.map((v) => v.name) : [];
+  expect(names).toContain("geo.altitude");
+  expect(names).toContain("launch_elevation");
+
+  const misspelt = check(flukt, single('{"format_version": 1, "setup": {"vehicle": {"mas": 1}}}'));
+  expect(misspelt.ok).toBe(false);
+  if (!misspelt.ok) {
+    expect(misspelt.error).toMatch(/mass/);
+    expect(misspelt.place).toEqual({ where: "phase 'main': vehicle", pointer: "/setup/vehicle", exact: true });
+  }
+  const broken = check(flukt, single('{\n  "format_version": 1,\n  "setup": ]\n}'));
+  expect(broken.ok).toBe(false);
+  if (!broken.ok) expect(broken.place).toEqual({ where: "configuration", line: 3, column: 12 });
 });
 
 test("a configuration that cannot be set up is invalid, with Flukt's message", async () => {
   const project = exampleProject("flat_earth_rocket.jsonc");
   delete project.files["data/small_motor.csv"];
-  const result = await run(flukt, project, hooks());
+  const result = await run(flukt, { project: project, record: [] }, hooks());
   expect(result.status).toBe("invalid");
   expect(result.message).toMatch(/there is no file 'data\/small_motor\.csv' among the files given/);
+  expect(result.place?.pointer).toMatch(/^\/setup\/models\/thrust/);
   expect(result.recordings).toEqual({});
 });
 
+test("a variable the configuration lacks in the app's recorder does not stop the run", async () => {
+  const project = exampleProject("flat_earth_rocket.jsonc");
+  const result = await run(flukt, { project, record: ["time", "no.such"] }, hooks());
+  expect(result.status).toBe("finished");
+  expect(result.appRecorder).toBeNull();
+  expect(Object.keys(result.recordings)).toEqual(["trajectory"]);
+  // The user's own mistakes are reported against the user's text, with the recorder or without.
+  const broken = exampleProject("flat_earth_rocket.jsonc");
+  broken.files[broken.main] = broken.files[broken.main]!.replace('"constant"', '"constnt"');
+  const invalid = await run(flukt, { project: broken, record: ["time", "geo.altitude"] }, hooks());
+  expect(invalid.status).toBe("invalid");
+  expect(invalid.message).toMatch(/constnt/);
+  expect(invalid.place?.pointer).toMatch(/^\/setup\/models\/gravity/);
+});
+
+test("the rows of each slice add up to the recordings", async () => {
+  const h = hooks({ sliceMs: 0.2 });
+  const result = await run(flukt, { project: exampleProject("six_dof_rocket.jsonc"), record: ["time", "aero.mach"] }, h);
+  expect(h.progresses.length).toBeGreaterThan(3);
+  for (const [name, recording] of Object.entries(result.recordings)) {
+    for (const column of recording.columns) {
+      const joined = h.progresses.flatMap((p) => Array.from(p.rows[name]?.data[column] ?? []));
+      expect(joined, `${name}.${column}`).toEqual(Array.from(recording.data[column]!));
+    }
+  }
+});
+
+test("a kept simulation writes its recordings in Flukt's formats", async () => {
+  let kept: { sim: { recording: (n: string, f: string) => string | Uint8Array; delete(): void }; model: { delete(): void } } | null = null;
+  const h = { ...hooks(), keep: (model: (typeof kept & object)["model"], sim: (typeof kept & object)["sim"]) => (kept = { model, sim }) };
+  const result = await run(flukt, { project: exampleProject("flat_earth_rocket.jsonc"), record: ["time", "geo.speed"] }, h);
+  expect(kept).not.toBeNull();
+  const json = JSON.parse(kept!.sim.recording("webflukt", "json") as string) as { data: Record<string, number[]> };
+  expect(json.data["geo.speed"]).toEqual(Array.from(result.recordings.webflukt!.data["geo.speed"]!));
+  expect(kept!.sim.recording("webflukt", "parquet")).toBeInstanceOf(Uint8Array);
+  kept!.sim.delete();
+  kept!.model.delete();
+});
+
 test("a run goes in slices, and the slices add up to the whole run", async () => {
-  const sliced = await run(flukt, exampleProject("satellite_orbit.jsonc"), hooks({ sliceMs: 1 }));
-  const whole = await run(flukt, exampleProject("satellite_orbit.jsonc"), hooks({ sliceMs: 1e9 }));
+  const sliced = await run(flukt, { project: exampleProject("satellite_orbit.jsonc"), record: [] }, hooks({ sliceMs: 1 }));
+  const whole = await run(flukt, { project: exampleProject("satellite_orbit.jsonc"), record: [] }, hooks({ sliceMs: 1e9 }));
   expect(sliced.status).toBe("finished");
   expect(whole.status).toBe("finished");
   expect(sliced.time).toBe(whole.time);
@@ -52,9 +99,9 @@ test("a run goes in slices, and the slices add up to the whole run", async () =>
 
 test("Stop ends a run between slices, keeps what it recorded, and the next run is as a fresh one", async () => {
   const project = exampleProject("satellite_orbit.jsonc");
-  const fresh = await run(flukt, project, hooks());
+  const fresh = await run(flukt, { project: project, record: [] }, hooks());
   const h = hooks({ sliceMs: 1, stopAfterSlices: 3 });
-  const stopped = await run(flukt, project, h);
+  const stopped = await run(flukt, { project: project, record: [] }, h);
   expect(stopped.status).toBe("stopped");
   expect(stopped.message).toMatch(/^stopped at /);
   expect(h.slices).toBe(3);
@@ -62,7 +109,7 @@ test("Stop ends a run between slices, keeps what it recorded, and the next run i
   expect(stopped.time).toBeLessThan(fresh.time);
   expect(lastValue(stopped, "time")).toBeLessThanOrEqual(stopped.time);
 
-  const again = await run(flukt, project, hooks());
+  const again = await run(flukt, { project: project, record: [] }, hooks());
   expect(again.recordings).toEqual(fresh.recordings);
 });
 
@@ -85,7 +132,7 @@ test("an error during the run fails it, with Flukt's message and what was record
       "s.lua": 'function check() if flukt.time() > 2 then error("broken after two seconds") end end',
     },
   };
-  const result = await run(flukt, project, hooks());
+  const result = await run(flukt, { project: project, record: [] }, hooks());
   expect(result.status).toBe("failed");
   expect(result.message).toMatch(/broken after two seconds/);
   expect(result.time).toBeGreaterThan(2);
@@ -95,10 +142,10 @@ test("an error during the run fails it, with Flukt's message and what was record
 
 test("200 runs in one module: its memory stops growing", async () => {
   const project = exampleProject("flat_earth_rocket.jsonc");
-  for (let i = 0; i < 20; ++i) await run(flukt, project, hooks());
+  for (let i = 0; i < 20; ++i) await run(flukt, { project: project, record: [] }, hooks());
   const after20 = memory();
   expect(after20).toBeGreaterThan(0);
-  for (let i = 20; i < 200; ++i) await run(flukt, project, hooks());
+  for (let i = 20; i < 200; ++i) await run(flukt, { project: project, record: [] }, hooks());
   expect(memory()).toBe(after20);
 });
 

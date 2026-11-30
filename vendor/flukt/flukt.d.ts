@@ -35,8 +35,10 @@ export interface Simulation extends ClassHandle {
   getValues(_0: EmbindString): Float64Array;
   set(_0: EmbindString, _1: number | ArrayLike<number>): void;
   variables(): string[];
+  variableInfo(): { name: string; shape: "scalar" | "vector" | "quaternion" | "matrix"; origin: "computed" | "defined" | "stored"; unit: string; description: string }[];
   recorderNames(): string[];
   results(_0: EmbindString): { columns: string[]; units: string[]; rows: number; data: Record<string, Float64Array> };
+  results(_0: EmbindString, _1: number): { columns: string[]; units: string[]; rows: number; data: Record<string, Float64Array> };
   csv(_0: EmbindString): string;
   recording(_0: EmbindString, _1: EmbindString): string | Uint8Array;
   releases(): string;
@@ -75,6 +77,7 @@ export interface Model extends ClassHandle {
   restore(_0: EmbindString): Simulation;
   resolvedConfig(): string;
   provenance(): string;
+  variableInfo(): { name: string; shape: "scalar" | "vector" | "quaternion" | "matrix"; origin: "computed" | "defined" | "stored"; unit: string; description: string }[];
 }
 
 interface EmbindModule {
@@ -85,6 +88,8 @@ interface EmbindModule {
   hasLua(): boolean;
   readVehicle(_0: EmbindString, _1: { files?: Record<string, string>; baseDir?: string; functions?: Record<string, (inputs: number[]) => number>; controllers?: Record<string, (context: ControllerContext) => number | void> } | undefined): string;
   checkVehicle(_0: EmbindString, _1: { files: Record<string, string>; baseDir?: string; run?: boolean; functions?: Record<string, (inputs: number[]) => number>; controllers?: Record<string, (context: ControllerContext) => number | void> }): string;
+  reference(): { variables: { name: string; shape: "scalar" | "vector" | "quaternion" | "matrix"; origin: "computed" | "defined" | "stored"; unit: string; description: string }[]; models: Record<string, unknown>[]; controllers: Record<string, unknown>[]; methods: string[] };
+  schema(_0: "configuration" | "vehicle" | "group"): Record<string, unknown>;
   ControllerContext: {};
   Simulation: {};
   Group: {

@@ -41,7 +41,7 @@ describe.each(examples.examples.map((e) => e.file))("%s", (file) => {
     ) as Reference;
     expect(reference.flukt).toEqual(manifest.flukt);
 
-    const result = await run(flukt, exampleProject(file), hooks());
+    const result = await run(flukt, { project: exampleProject(file), record: [] }, hooks());
     expect(result.message).not.toBe("");
     expect(result.status, result.message).toBe("finished");
     expect(Object.keys(result.recordings).sort()).toEqual(reference.recordings.map((r) => r.name).sort());
@@ -69,5 +69,25 @@ describe.each(examples.examples.map((e) => e.file))("%s", (file) => {
         ).toBeLessThanOrEqual(1);
       }
     }
+  });
+
+  // Design note, section 9.2: the recorder the app adds changes nothing about the flight.
+  test("with the app's recorder, its own recordings are the same, bit for bit", async () => {
+    const example = examples.examples.find((e) => e.file === file)!;
+    const plain = await run(flukt, { project: exampleProject(file), record: [] }, hooks());
+    const record = [...new Set([example.x, example.y, "geo.altitude", "state.velocity", "geo.speed"])];
+    const recorded = await run(flukt, { project: exampleProject(file), record }, hooks());
+    expect(recorded.status).toBe(plain.status);
+    expect(recorded.appRecorder).toBe("webflukt");
+    expect(recorded.time).toBe(plain.time);
+    expect(recorded.statistics).toEqual(plain.statistics);
+    for (const [name, recording] of Object.entries(plain.recordings)) {
+      expect(recorded.recordings[name], name).toEqual(recording);
+    }
+    const app = recorded.recordings.webflukt!;
+    expect(app.columns).toEqual(expect.arrayContaining(["time", "geo.altitude", "state.velocity.x", example.y]));
+    // Every step, from the start to the end.
+    expect(app.rows).toBeGreaterThanOrEqual(plain.statistics!.steps);
+    expect(app.data.time![app.rows - 1]).toBe(plain.time);
   });
 });

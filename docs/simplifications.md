@@ -22,4 +22,16 @@ The step counts differ slightly, for example 486 steps in the browser and 491 na
 
 **Why.** The two builds do the same arithmetic: both use `-O3`, neither uses fast-math or fused multiply-add, and running in slices equals `run()` bit for bit. The difference comes from the mathematical functions. The browser build uses musl's `sin`, `exp`, `atan2` and the others, and the native build on Windows uses Microsoft's. Both are accurate to about one unit in the last place, but they are not identical. Flukt's adaptive integrators choose each step from an error estimate, so a difference in the last digit leads to a slightly different sequence of steps. Each sequence meets the integrator's tolerance, so both results are equally valid. Native builds with different mathematical libraries, such as Linux's, would be expected to differ from each other in the same way, though that has not been measured here.
 
-**What would remove it.** Flukt using mathematical functions of its own, correctly rounded or at least identical on every platform (such as CORE-MATH, or a copy of one libm built into Flukt). Then the browser and native results could be compared bit for bit. That is work in Flukt, and a question for its author.
+**What would remove it.** Flukt using mathematical functions of its own, correctly rounded or at least identical on every platform (such as CORE-MATH, or a copy of one libm built into Flukt). Then the browser and native results could be compared bit for bit. That is work in Flukt.
+
+**Status.** Accepted by the author on 30 November 2026, at least for now.
+
+## 2. Only the latest run's recordings can be downloaded
+
+**What.** The design note (section 4.3) says any recording can be downloaded as JSON, CSV, Parquet or MAT. The Download menu offers the recordings of the latest run only, not those of the earlier runs that the charts still draw.
+
+**How large.** To download an earlier run, run it again: the same configuration gives the same results.
+
+**Why.** Flukt writes the four formats itself, so the worker keeps the latest run's simulation for them. Keeping every earlier run's simulation in the worker would take memory for something rarely needed.
+
+**What would remove it.** Keeping the simulations of pinned runs as well, or writing the formats from the recordings the page already holds.
