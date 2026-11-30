@@ -35,3 +35,13 @@ The step counts differ slightly, for example 486 steps in the browser and 491 na
 **Why.** Flukt writes the four formats itself, so the worker keeps the latest run's simulation for them. Keeping every earlier run's simulation in the worker would take memory for something rarely needed.
 
 **What would remove it.** Keeping the simulations of pinned runs as well, or writing the formats from the recordings the page already holds.
+
+## 3. Files that are not text are kept, but Flukt in the browser does not read them
+
+**What.** The design note (section 6) says users can add their own data files to a project like any other file. A project keeps any file, and saves it in its zip file. But Flukt's JavaScript module takes the files of a configuration as text only (`files`, path: text), so the app gives Flukt only the files that are UTF-8 text. The editor says so when such a file is shown, and a share link, which holds text only, offers the zip file instead.
+
+**How large.** Flukt's own data files are text, apart from JPL's ephemerides (`.bsp`). Tables, Lua scripts, gravity fields, Earth orientation and space weather files all work. A configuration that names a `.bsp` file in the project fails to set up, as Flukt does not find the file.
+
+**Why.** The ephemerides are the subject of part 3b, which hosts extracts of them. Reading bytes needs an addition to Flukt (section 7, item 7), which part 3b brings with it.
+
+**What would remove it.** Flukt's module accepting files as bytes (`Uint8Array`) beside text, and the app giving it every file.

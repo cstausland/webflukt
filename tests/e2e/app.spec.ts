@@ -9,8 +9,10 @@ import { expect, test as base, type Page } from "@playwright/test";
 const root = join(import.meta.dirname, "..", "..");
 const vendor = join(root, "vendor", "flukt");
 const readJson = <T>(path: string) => JSON.parse(readFileSync(path, "utf8")) as T;
-const manifest = readJson<{ flukt: { version: string; revision: string } }>(join(vendor, "flukt.json"));
-const list = readJson<{ examples: { file: string; y: string }[] }>(join(root, "src", "project", "examples.json"));
+const manifest = readJson<{ flukt: { version: string; revision: string }; examples: Record<string, string[]> }>(
+  join(vendor, "flukt.json"),
+);
+const list = readJson<{ examples: { file: string; title: string; y: string }[] }>(join(root, "src", "project", "examples.json"));
 
 interface Watch {
   problems: string[];
@@ -43,17 +45,45 @@ const test = base.extend<{ watch: Watch }>({
   ],
 });
 
+/** The tab of the file Run runs. */
+const mainTab = (page: Page) => page.locator(".file-tabs .main");
+
+/** Opens the app, on its first example or on `example`, and waits for Flukt and the project. */
 async function open(page: Page, example?: string): Promise<void> {
   await page.goto("./");
   await expect(page.getByTestId("version")).toHaveText(
     `Flukt ${manifest.flukt.version} (${manifest.flukt.revision})`,
   );
   await expect(page.getByRole("button", { name: "Run" })).toBeEnabled();
+  await expect(mainTab(page)).toContainText(list.examples[0]!.file);
   if (example) {
-    await page.getByTestId("example").selectOption(example);
-    await expect(page.locator(".top .file")).toHaveText(example);
+    await page.getByTestId("project").selectOption(`example:${example}`);
+    await expect(mainTab(page)).toContainText(example);
   }
 }
+
+/** The text of the option chosen in the project list. */
+const projectChosen = (page: Page) => page.getByTestId("project").locator("option:checked");
+
+/** Chooses an action of a menu. */
+async function menu(page: Page, testId: string, item: string): Promise<void> {
+  await page.getByTestId(testId).locator("summary").click();
+  await page.getByTestId(testId).getByRole("menuitem", { name: item }).click();
+}
+
+/** Answers the next dialog the page opens (confirm or prompt), with `text` for a prompt. */
+function answer(page: Page, text?: string): void {
+  page.once("dialog", (d) => void (text === undefined ? d.accept() : d.accept(text)));
+}
+
+/** Adds text at the end of the editor's first line. */
+async function appendToFirstLine(page: Page, text: string): Promise<void> {
+  await page.getByTestId("editor").locator(".view-line").first().click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(text);
+}
+
+const editorText = (page: Page) => page.getByTestId("editor").locator(".view-lines");
 
 async function run(page: Page, number = 1): Promise<void> {
   await page.getByRole("button", { name: "Run" }).click();
@@ -71,7 +101,8 @@ async function shortcut(page: Page, key: string): Promise<void> {
 /** Replaces the editor's text, as typing it would, line by line. Each line is inserted whole:
  *  Playwright's insertText makes Monaco insert text of several lines twice in Firefox. */
 async function replaceText(page: Page, ...lines: string[]): Promise<void> {
-  await page.getByTestId("editor").locator(".view-lines").click();
+  // Near the top: the middle of a long file's lines may be below the editor's visible part.
+  await page.getByTestId("editor").click({ position: { x: 120, y: 12 } });
   await shortcut(page, "A");
   await page.keyboard.press("Delete");
   for (const [i, line] of lines.entries()) {
@@ -116,7 +147,7 @@ for (const example of list.examples) {
 
 test("Ctrl+Enter in the editor runs; ticking an output the run did not record runs again and plots it", async ({ page }) => {
   await open(page);
-  await page.getByTestId("editor").locator(".view-lines").click();
+  await page.getByTestId("editor").click({ position: { x: 120, y: 12 } });
   await shortcut(page, "Enter");
   await expect(status(page)).toContainText("Finished");
   // The example's own recorder records aero.mach, so ticking it plots it at once.
@@ -163,6 +194,13 @@ test("a mistake is marked on its line, and the status says why it cannot run", a
   await editor.hover();
   for (let i = 0; i < 30 && (await line.count()) === 0; ++i) await page.mouse.wheel(0, 200);
   await expect(line).toBeVisible();
+  // A line that has just come into view is at the editor's lower edge: bring it nearer the middle.
+  const area = (await editor.boundingBox())!;
+  for (let i = 0; i < 10; ++i) {
+    const box = await line.boundingBox();
+    if (box && box.y < area.y + area.height * 0.6) break;
+    await page.mouse.wheel(0, 60);
+  }
   const word = await line.evaluate((element) => {
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -245,6 +283,15 @@ test("the panels are resized by dragging the bars between them, or with the arro
   near(await logHeight(), log + 60);
   await page.getByRole("separator", { name: "Height of the events" }).press("ArrowDown");
   near(await logHeight(), log + 36);
+
+  // The sizes are kept for the next visit.
+  const sizes = [await width("Outputs"), await width("Configuration"), await logHeight()];
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(mainTab(page)).toBeVisible();
+  near(await width("Outputs"), sizes[0]!);
+  near(await width("Configuration"), sizes[1]!);
+  near(await logHeight(), sizes[2]!);
 });
 
 test("Stop ends a long run, and the next run goes on as usual", async ({ page }) => {
@@ -253,7 +300,7 @@ test("Stop ends a long run, and the next run goes on as usual", async ({ page })
   const day = readFileSync(join(vendor, "examples", "satellite_orbit.jsonc"), "utf8");
   expect(day).toContain('"time >= 86400"');
   await replaceText(page, oneLine(day.replace('"time >= 86400"', '"time >= 86400000"')));
-  await expect(page.locator(".top .file")).toContainText("(changed)");
+  await expect(projectChosen(page)).toContainText("(changed)");
 
   await page.getByRole("button", { name: "Run" }).click();
   await expect(status(page)).toContainText("Running:");
@@ -268,4 +315,181 @@ test("Stop ends a long run, and the next run goes on as usual", async ({ page })
   await expect(status(page)).toContainText("Running:");
   await page.getByRole("button", { name: "Stop" }).click();
   await expect(status(page)).toContainText("Stopped at");
+});
+
+// ---- Projects (design note, section 5).
+
+const first = list.examples[0]!.file;
+const second = list.examples[1]!.file;
+const fileTabs = (page: Page) => page.getByRole("tablist", { name: "Files" }).getByRole("tab");
+const notice = (page: Page) => page.getByTestId("notice");
+const ownProjects = (page: Page) => page.getByTestId("project").locator("optgroup[label='Your projects'] option");
+
+test("changes are kept in the browser, after a reload and another project; Reset brings back Flukt's version", async ({ page }) => {
+  await open(page);
+  await appendToFirstLine(page, " (mine)");
+  await expect(editorText(page)).toContainText("(mine)");
+  await expect(projectChosen(page)).toContainText("(changed)");
+  // Changes are kept shortly after typing stops.
+  await page.waitForTimeout(800);
+  await page.reload();
+  await expect(mainTab(page)).toContainText(first);
+  await expect(editorText(page)).toContainText("(mine)");
+
+  await page.getByTestId("project").selectOption(`example:${second}`);
+  await expect(mainTab(page)).toContainText(second);
+  await expect(editorText(page)).not.toContainText("(mine)");
+  await expect(page.getByTestId("project").locator(`option[value="example:${first}"]`)).toContainText("(changed)");
+  await page.getByTestId("project").selectOption(`example:${first}`);
+  await expect(editorText(page)).toContainText("(mine)");
+
+  answer(page);
+  await menu(page, "project-menu", "Reset to Flukt's version…");
+  await expect(editorText(page)).not.toContainText("(mine)");
+  await expect(projectChosen(page)).not.toContainText("(changed)");
+});
+
+test("a project's files are tabs, each checked against the schema of its kind", async ({ page }) => {
+  await open(page, "f16_circle.jsonc");
+  await expect(fileTabs(page)).toHaveCount(manifest.examples["f16_circle.jsonc"]!.length);
+  await expect(fileTabs(page).first()).toHaveAccessibleName("f16_circle.jsonc");
+  await page.getByRole("tab", { name: "vehicle.jsonc" }).click();
+  await expect(page.getByTestId("editor")).toHaveAttribute("data-path", "vehicles/f16/vehicle.jsonc");
+  await expect(editorText(page)).toContainText('"kind": "vehicle"');
+  // Flukt's own vehicle file has nothing to mark, its "$schema" included.
+  await page.waitForTimeout(1500);
+  await expect(page.locator(".squiggly-warning, .squiggly-error")).toHaveCount(0);
+  // A property the vehicle schema does not know is marked.
+  await page.getByTestId("editor").locator(".view-line", { hasText: '"kind": "vehicle"' }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.insertText(' "colour": 3,');
+  await expect(page.locator(".squiggly-warning")).toHaveCount(1);
+  // The arrow keys move between the tabs.
+  await page.getByRole("tab", { name: "vehicle.jsonc" }).press("ArrowLeft");
+  await expect(page.getByRole("tab", { name: "f16.jsonc" })).toBeFocused();
+  await expect(page.getByTestId("editor")).toHaveAttribute("data-path", "f16.jsonc");
+});
+
+test("files are made, added, dropped, renamed and deleted, and Run can run another configuration", async ({ page }) => {
+  await open(page, "f16_circle.jsonc");
+  answer(page, "notes/plan.txt");
+  await menu(page, "file-menu", "New file…");
+  await expect(page.getByRole("tab", { name: "plan.txt" })).toHaveAttribute("aria-selected", "true");
+  answer(page, "notes/ideas.txt");
+  await menu(page, "file-menu", "Rename plan.txt…");
+  await expect(page.getByRole("tab", { name: "ideas.txt" })).toHaveAttribute("aria-selected", "true");
+  answer(page);
+  await menu(page, "file-menu", "Delete ideas.txt…");
+  await expect(page.getByRole("tab", { name: "ideas.txt" })).toHaveCount(0);
+
+  // Added with the file picker: a text file opens in the editor, others are described.
+  await page.getByTestId("add-files").setInputFiles([
+    { name: "extra.csv", mimeType: "text/csv", buffer: Buffer.from("t,x\n0,1\n") },
+    { name: "kernel.bsp", mimeType: "application/octet-stream", buffer: Buffer.from([0x44, 0x41, 0x46, 0, 1, 2]) },
+  ]);
+  await expect(notice(page)).toContainText("Added extra.csv, kernel.bsp.");
+  await page.getByRole("tab", { name: "kernel.bsp" }).click();
+  await expect(page.getByTestId("file-info")).toContainText("kernel.bsp is not a text file (6 bytes)");
+  await page.getByRole("tab", { name: "extra.csv" }).click();
+  await expect(editorText(page)).toContainText("t,x");
+
+  // Dropped onto the page: loose files join the project.
+  await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(["a,b\n"], "dropped.csv", { type: "text/csv" }));
+    for (const type of ["dragenter", "dragover", "drop"]) {
+      document.body.dispatchEvent(new DragEvent(type, { dataTransfer: data, bubbles: true, cancelable: true }));
+    }
+  });
+  await expect(notice(page)).toContainText("Added dropped.csv.");
+  await expect(page.getByRole("tab", { name: "dropped.csv" })).toHaveAttribute("aria-selected", "true");
+
+  // f16.jsonc on its own flies the vehicle's other profile.
+  await page.getByRole("tab", { name: "f16.jsonc" }).click();
+  await menu(page, "file-menu", "Run f16.jsonc");
+  await expect(mainTab(page)).toHaveAttribute("data-path", "f16.jsonc");
+  await run(page);
+});
+
+test("a copy of an example is a project of one's own, to rename and delete", async ({ page }) => {
+  await open(page);
+  answer(page, "My rocket");
+  await menu(page, "project-menu", "Make a copy…");
+  await expect(projectChosen(page)).toHaveText("My rocket");
+  await expect(ownProjects(page)).toHaveText(["My rocket"]);
+  answer(page, "Rocket two");
+  await menu(page, "project-menu", "Rename…");
+  await expect(projectChosen(page)).toHaveText("Rocket two");
+  await page.waitForTimeout(800);
+  await page.reload();
+  await expect(projectChosen(page)).toHaveText("Rocket two");
+  await expect(mainTab(page)).toContainText(first);
+
+  answer(page);
+  await menu(page, "project-menu", "Delete…");
+  await expect(notice(page)).toContainText('Deleted "Rocket two".');
+  await expect(projectChosen(page)).toHaveText(list.examples[0]!.title);
+  await expect(ownProjects(page)).toHaveCount(0);
+});
+
+test("a project saved as a zip file opens again as a project of its own, and runs", async ({ page }) => {
+  await open(page, "f16_circle.jsonc");
+  const count = manifest.examples["f16_circle.jsonc"]!.length;
+  const [download] = await Promise.all([page.waitForEvent("download"), menu(page, "project-menu", "Save as a zip file")]);
+  expect(download.suggestedFilename()).toBe("NASA F-16 circling the North Pole.zip");
+  await page.getByTestId("open-zip").setInputFiles({
+    name: download.suggestedFilename(),
+    mimeType: "application/zip",
+    buffer: readFileSync(await download.path()),
+  });
+  await expect(notice(page)).toContainText(
+    `Opened ${count} files as the project "NASA F-16 circling the North Pole". Run runs f16_circle.jsonc.`,
+  );
+  await expect(ownProjects(page)).toHaveText(["NASA F-16 circling the North Pole"]);
+  await expect(fileTabs(page)).toHaveCount(count);
+  await run(page);
+});
+
+test("a folder opens as a project, with the configuration to run found among its files", async ({ page }) => {
+  await open(page);
+  await page.getByTestId("open-folder").setInputFiles(join(vendor, "examples"));
+  await expect(notice(page)).toContainText('as the project "examples". Run runs controlled_rocket.jsonc.');
+  await expect(fileTabs(page)).toHaveCount(new Set(Object.values(manifest.examples).flat()).size);
+  await run(page);
+});
+
+test("a share link opens the project, with its charts, in another browser", async ({ page, browser }) => {
+  await open(page);
+  await appendToFirstLine(page, " (shared)");
+  await tick(page, "aero.mach");
+  await menu(page, "project-menu", "Share a link…");
+  const link = await page.getByTestId("share-link").inputValue();
+  expect(link).toMatch(/\/webflukt\/#project=[\w-]+$/);
+  await page.getByRole("button", { name: "Close" }).click();
+  await expect(page.getByTestId("share-link")).toHaveCount(0);
+
+  const other = await browser.newContext();
+  try {
+    const reader = await other.newPage();
+    await reader.goto(link);
+    await expect(reader.getByTestId("notice")).toContainText(`Opened the shared project "${list.examples[0]!.title}"`);
+    await expect(reader.getByTestId("editor").locator(".view-lines")).toContainText("(shared)");
+    await expect(chart(reader).locator(".series-chip")).toHaveText([/geo\.altitude/, /aero\.mach/]);
+    expect(new URL(reader.url()).hash).toBe("");
+    // The same link again opens the project it made.
+    await reader.goto(link);
+    await expect(reader.getByTestId("notice")).toContainText("This link's project is here already");
+    await expect(reader.getByTestId("project").locator("optgroup[label='Your projects'] option")).toHaveCount(1);
+  } finally {
+    await other.close();
+  }
+});
+
+test("the licences page names Flukt's parts and the packages, each with its licence", async ({ page }) => {
+  await open(page);
+  const [licences] = await Promise.all([page.context().waitForEvent("page"), page.getByRole("link", { name: "Licences" }).click()]);
+  await expect(licences).toHaveTitle("WebFlukt licences");
+  for (const name of ["WebFlukt", "Flukt", "nlohmann/json", "Lua", "ERFA", "react", "monaco-editor", "uplot", "fflate"]) {
+    await expect(licences.getByRole("heading", { level: 3, name: new RegExp(`^${name} `) })).toBeVisible();
+  }
 });

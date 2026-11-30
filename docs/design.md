@@ -1,6 +1,6 @@
 # WebFlukt, Flukt in the browser: design
 
-Status: questions 1, 2, 4, 5, 6 and 11 decided on 27 and 28 November 2026. Parts 1 and 2 of the plan (section 13) are built, with Flukt's additions of section 7, items 1 to 5. Sections 12 and 13 hold the open questions and the plan.
+Status: questions 1, 2, 4, 5, 6 and 11 decided on 27 and 28 November 2026. Parts 1, 2 and 3a of the plan (section 13) are built, with Flukt's additions of section 7, items 1 to 5. Sections 12 and 13 hold the open questions and the plan.
 
 **WebFlukt** (a working name) is a web app for Flukt. The user edits a Flukt configuration, runs it in the browser with Flukt compiled to WebAssembly, picks the variables to look at and sees them plotted. Changing a number and running again takes well under a second for most examples, so the app is a place to try Flukt, to learn it and to explore a design.
 
@@ -78,10 +78,15 @@ The run's status and message, its duration and Flukt's statistics, the event log
 
 ## 5. Projects, files and sharing
 
-- A configuration names other files: vehicle files, tables, Lua scripts, gravity fields. A **project** is the set of files the user works on. It is held in memory and given to Flukt as `files`, under the paths the configuration uses.
-- Projects are kept in the browser (IndexedDB), so they are still there after a reload. They can be exported and imported as zip files, and a folder can be dropped onto the page.
-- **Share links.** A small project is compressed into the part of the address after `#`, which the browser never sends to the server. Larger projects are shared as zip files.
-- The examples come from Flukt (section 8). Opening one makes a copy the user may change; Reset takes it back to Flukt's version.
+- A configuration names other files: vehicle files, tables, Lua scripts, gravity fields. A **project** is the set of files the user works on. It is held in memory and given to Flukt as `files`, under the paths the configuration uses. One of them is the configuration that Run runs; the others are what it reads.
+- The editor shows a project's files as tabs, with the one Run runs first. A file menu makes, adds, renames and deletes files, and makes another configuration the one Run runs. Each file keeps its place and undo history while the project is open. Each JSON file is checked against the schema of its kind: vehicle and group files say so with `"kind"`, and the rest are configurations or parts of one.
+- Projects are kept in the browser (IndexedDB), so they are still there after a reload. Changes are kept shortly after typing stops, and when the page is left. With each project the app keeps its charts, chosen units and the file in the editor, beside the files and never in them. Where the browser keeps nothing, in some private windows for example, the app says so and keeps projects until the page closes. If two tabs change the same project, the last change kept wins.
+- **The examples** come from Flukt (section 8). Changing one makes a copy the user may change, which the project list marks "(changed)". Reset takes it back to Flukt's version. Make a copy turns a project into one of the user's own, which can be renamed and deleted.
+- **Zip files.** A project is saved as a zip file with its files in a folder named after it. Opening a zip file makes a project of its own from it.
+- **Folders.** A folder chosen with Open a folder, or dropped onto the page, becomes a project; so does a dropped zip file. Files dropped on their own join the open project. Hidden files and folders (`.git`) are left out, as is anything beyond 2000 files, 64 MB a file or 256 MB in all.
+- **Which file runs.** For files from elsewhere the app guesses: a configuration (a JSON file with `"format_version"` and no `"kind"`) that no other one includes, the one nearest the top, then the first by name. It guesses each of Flukt's examples right.
+- **Share links.** A small project is compressed into the part of the address after `#` (`#project=`), which the browser never sends to the server. The link holds the text files, the charts and the units, up to 64,000 characters; every example fits. Larger projects, and those with files that are not text, are shared as zip files. A link opened makes a project of the reader's own. The address then drops the link, so that a reload does not open it again, and the same link opened again opens the project it made.
+- Files that are not text are kept with a project and saved in its zip file, but Flukt in the browser reads only text files (simplification 3).
 
 ## 6. Large data files
 
@@ -104,6 +109,8 @@ Additions to Flukt's JavaScript module, made in Flukt and tested under Node.js l
 5. **The rows recorded since a given row**, for plotting during a run without copying the whole recording after each slice.
 6. **One run of a Monte Carlo study by its number** (later). Each run's random numbers follow from its number, so several workers can share a study and give exactly what `flukt monte-carlo` gives. Workers avoid a threaded WebAssembly build, which needs response headers (COOP and COEP) that GitHub Pages cannot send.
 
+7. **Files given as bytes** as well as text, for data files that are not text, such as JPL's ephemerides (`.bsp`). Part 3b needs it.
+
 Part 1 needs only item 1; the others come with the parts that use them (section 13).
 
 ## 8. The repository, and how WebFlukt gets Flukt
@@ -112,6 +119,7 @@ Part 1 needs only item 1; the others come with the parts that use them (section 
 - **Flukt's built files are kept in the repository**, under `vendor/flukt/`: `flukt.js`, `flukt.wasm`, the schemas, the examples with their data, and a `flukt.json` that records Flukt's version and Git revision, the Emscripten version and the SHA-256 of each file. A script (`npm run update-flukt -- ../FRIBS2`) copies them from a Flukt build. It also makes the reference results of section 9.2 with the same revision.
   - The app's builds then need no access to Flukt's private repository, and so no token, and every commit says exactly which Flukt it runs.
   - Once Flukt is public and publishes its web files with each release, the script can download them instead.
+- **The licences page** (`licences.html`, linked from the top of the app) is made when the site is built (`scripts/licences.ts`): WebFlukt's licence, Flukt's, those of the code and data from others in Flukt's WebAssembly build (copied by the script from Flukt's `third_party/`), and those of every package the app is built from, with their texts. The build fails if the app holds a package the page does not list.
 - The planned layout:
 
 ```
@@ -239,10 +247,9 @@ Flukt needs item 1 of section 7.
 
 Flukt needs items 2 to 5 of section 7.
 
-**Part 3: projects.**
-- Several files per project, kept in the browser.
-- Zip files in and out, folders dropped onto the page, share links.
-- The hosted data files, and the licences page.
+**Part 3: projects.** Split in two on 30 November 2026.
+- 3a (built): several files per project, kept in the browser; zip files in and out, folders dropped onto the page, share links; the licences page.
+- 3b: the hosted data files (section 6, question 8). Flukt needs item 7 of section 7.
 
 **Part 4: going public.** With Flukt and Rigg:
 - the checks of section 9.4;

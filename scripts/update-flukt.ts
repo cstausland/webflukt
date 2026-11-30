@@ -9,8 +9,9 @@
 // It writes, replacing what was there:
 // - vendor/flukt/: flukt.js, flukt.wasm and flukt.d.ts; the schemas, written by the native
 //   program; the examples of src/project/examples.json with every file they read, and the whole
-//   folder of each vehicle they fly (with its check cases); flukt.json, which records Flukt's
-//   version and revision, the Emscripten version, each example's files and every file's SHA-256.
+//   folder of each vehicle they fly (with its check cases); licences/, Flukt's licence and those
+//   of the code from others in its WebAssembly build; flukt.json, which records Flukt's version
+//   and revision, the Emscripten version, each example's files and every file's SHA-256.
 // - tests/reference/: for each example, its recordings from the native program.
 
 import { execFileSync } from "node:child_process";
@@ -99,6 +100,43 @@ function emscriptenVersion(web: string): string {
   // <emsdk>/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake
   const file = join(dirname(dirname(dirname(dirname(toolchain.trim())))), "emscripten-version.txt");
   return existsSync(file) ? readFileSync(file, "utf8").trim().replace(/^"|"$/g, "") : "unknown";
+}
+
+/**
+ * The folders of Flukt's third_party/ whose code or data the WebAssembly build contains. The
+ * others are left out of it: doctest (Flukt's tests) and fmi (the FMU export).
+ */
+const thirdPartyInBuild = ["json", "lua", "erfa", "nrlmsise00", "geomag", "naif"];
+
+/**
+ * Flukt's licence and those of the code and data from others in its WebAssembly build, for the
+ * licences page: the texts in vendor/flukt/licences/, described in licences.json from the table
+ * in Flukt's third_party/README.md.
+ */
+function writeLicences(): void {
+  const out = join(vendor, "licences");
+  mkdirSync(out, { recursive: true });
+  cpSync(join(flukt, "LICENSE"), join(out, "flukt.txt"));
+  const table = readFileSync(join(flukt, "third_party", "README.md"), "utf8");
+  const components = thirdPartyInBuild.map((folder) => {
+    const row = table.split("\n").find((line) => line.startsWith(`| \`${folder}\` |`));
+    if (!row) fail(`third_party/README.md has no row for ${folder}`);
+    const cells = row.split(" | ").map((c) => c.replace(/^\|\s*|\s*\|$/g, "").trim());
+    // Folder, library, version, source, licence, left out. A row of Flukt 0.1.0 (nrlmsise00)
+    // lacks the version, which its library cell gives instead.
+    if (cells.length === 5) cells.splice(2, 0, "");
+    const [, name, version = "", source, licence] = cells;
+    if (cells.length !== 6 || !name || !source || !licence) fail(`third_party/README.md's row for ${folder} is not complete`);
+    const text = readdirSync(join(flukt, "third_party", folder)).find((f) => /^licen[cs]e/i.test(f));
+    if (text) cpSync(join(flukt, "third_party", folder, text), join(out, `${folder}.txt`));
+    return { folder, name, version, source, licence, file: text ? `${folder}.txt` : null };
+  });
+  const licences = {
+    $comment: "Written by scripts/update-flukt.ts from Flukt's third_party/README.md; do not edit.",
+    flukt: { licence: "MIT", file: "flukt.txt" },
+    components,
+  };
+  writeFileSync(join(out, "licences.json"), `${JSON.stringify(licences, null, 2)}\n`);
 }
 
 const { flukt, web, native } = parseArguments(process.argv.slice(2));
@@ -191,6 +229,7 @@ try {
     mkdirSync(dirname(join(vendor, "examples", f)), { recursive: true });
     cpSync(join(examplesDir, f), join(vendor, "examples", f));
   }
+  writeLicences();
   const files: Record<string, string> = {};
   for (const f of filesUnder(vendor)) files[f] = sha256(join(vendor, f));
   const manifest = {

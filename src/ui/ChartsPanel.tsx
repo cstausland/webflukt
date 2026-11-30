@@ -1,5 +1,6 @@
 import type { FluktEvent, RecordingFormat, UnitConversion } from "../engine/types";
 import { ChartView, type ChartSpec, type DrawnRun } from "./ChartView";
+import { Menu } from "./Menu";
 import type { RunRecord } from "./series";
 import type { Part } from "./variables";
 
@@ -68,28 +69,16 @@ export function ChartsPanel(props: Props) {
         )}
         <span className="spacer" />
         {downloads.length > 0 && (
-          <details className="menu">
-            <summary>Download</summary>
-            <div className="menu-items" role="menu">
-              {downloads.map((recorder) =>
-                formats.map(({ format, label }) => (
-                  <button
-                    key={`${recorder}.${format}`}
-                    type="button"
-                    role="menuitem"
-                    onClick={(e) => {
-                      // The menu closes once a download is chosen.
-                      const menu = e.currentTarget.closest("details");
-                      if (menu) menu.open = false;
-                      props.onDownload(recorder, format);
-                    }}
-                  >
-                    {recorder} as {label}
-                  </button>
-                )),
-              )}
-            </div>
-          </details>
+          <Menu
+            label="Download"
+            items={downloads.flatMap((recorder, r) =>
+              formats.map(({ format, label }, f) => ({
+                label: `${recorder} as ${label}`,
+                group: r > 0 && f === 0,
+                onSelect: () => props.onDownload(recorder, format),
+              })),
+            )}
+          />
         )}
         <button type="button" onClick={props.onAdd}>
           + Chart

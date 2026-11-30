@@ -1,0 +1,57 @@
+{
+  "$comment": "Written by scripts/update-flukt.ts from Flukt's third_party/README.md; do not edit.",
+  "flukt": {
+    "licence": "MIT",
+    "file": "flukt.txt"
+  },
+  "components": [
+    {
+      "folder": "json",
+      "name": "nlohmann/json",
+      "version": "3.12.0",
+      "source": "https://github.com/nlohmann/json/releases/tag/v3.12.0 (single-header `json.hpp`)",
+      "licence": "MIT",
+      "file": "json.txt"
+    },
+    {
+      "folder": "lua",
+      "name": "Lua",
+      "version": "5.5.1",
+      "source": "https://www.lua.org/ftp/lua-5.5.1.tar.gz (SHA-256 1c4b4068d67061f2a2231ad2b5422e77acea1487ea9890f6320af614f4373dce)",
+      "licence": "MIT",
+      "file": "lua.txt"
+    },
+    {
+      "folder": "erfa",
+      "name": "ERFA",
+      "version": "2.0.1 (SOFA 2023-10-11)",
+      "source": "https://github.com/liberfa/erfa/releases/tag/v2.0.1",
+      "licence": "BSD 3-clause",
+      "file": "erfa.txt"
+    },
+    {
+      "folder": "nrlmsise00",
+      "name": "NRLMSISE-00 (Picone, Hedin and Drob, Naval Research Laboratory), MSISE-00 01-FEB-02",
+      "version": "",
+      "source": "https://spdf.gsfc.nasa.gov/pub/models/old_nonpublic/old_models_from_nssdc/atmospheric/msis/nrlmsise00/ (`nrlmsise00_sub.for`, `nrlmsise00_driver.for`, `nrlmsise00_output.txt`)",
+      "licence": "Public domain (a work of the US Government)",
+      "file": null
+    },
+    {
+      "folder": "geomag",
+      "name": "The coefficients of IGRF-14 (`igrf14coeffs.txt`, IAGA Working Group V-MOD) and of WMM2025 (`WMM2025.COF`, NOAA NCEI and the British Geological Survey for NGA and the UK Defence Geographic Centre)",
+      "version": "IGRF-14 (2024); WMM2025 (released 2024-12-17)",
+      "source": "https://www.ngdc.noaa.gov/IAGA/vmod/coeffs/igrf14coeffs.txt; https://www.ncei.noaa.gov/sites/default/files/2024-12/WMM2025COF.zip",
+      "licence": "IGRF: free to use, with a citation of Alken et al. (2021) and of the IGRF-14 release; WMM: public domain (a work of the US Government)",
+      "file": null
+    },
+    {
+      "folder": "naif",
+      "name": "NAIF planetary constants kernels `pck00011.tpc` (2022-12-27) and `gm_de440.tpc`",
+      "version": "as published",
+      "source": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/",
+      "licence": "Public domain (NASA/JPL)",
+      "file": null
+    }
+  ]
+}

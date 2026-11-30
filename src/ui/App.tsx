@@ -6,15 +6,31 @@ import type {
   CheckResult, FluktInfo, Progress, Project, RecordingFormat, RunResult, UnitConversion, VariableInfo,
 } from "../engine/types";
 import { descriptionOf, examples, loadExample } from "../project/examples";
+import {
+  baseName, cleanPath, gather, guessMain, isJson, jsonKind, sameFiles, schemaReference, textFiles,
+  type FileEntry, type Files, type Gathered,
+} from "../project/files";
+import { chosenFiles, droppedFiles, readPicked, type Picked, type PickedFiles } from "../project/picked";
+import {
+  exampleId, exampleOf, freeName, infoOf, newProjectId, safeFileName, type ProjectInfo, type ProjectView,
+  type StoredProject,
+} from "../project/project";
+import { maxLinkLength, shareHash, sharedIn } from "../project/share";
+import { openStore, type ProjectStore } from "../project/store";
+import { isZip, unzipFiles, zipProject } from "../project/zip";
 import { ChartsPanel, earlierRunsShown } from "./ChartsPanel";
 import type { ChartSpec, DrawnRun } from "./ChartView";
 import { Editor, type Problem } from "./Editor";
 import { EventLog } from "./EventLog";
-import { setVocabulary } from "./monaco";
+import { FileTabs } from "./FileTabs";
+import { fileUri, setSchemaUses, setVocabulary, type SchemaUse } from "./monaco";
 import { OutputsPanel } from "./OutputsPanel";
 import { rangeOf } from "./places";
+import { ProjectBar } from "./ProjectBar";
+import { recall, remember } from "./remember";
 import { RunBar, type EngineState } from "./RunBar";
 import { columnOf, LiveRun, ownRecordedNames, type RunData, type RunRecord } from "./series";
+import { ShareDialog } from "./ShareDialog";
 import { Splitter } from "./Splitter";
 import { useViewportHeight, useViewportWidth } from "./theme";
 import { defaultUnit } from "./units";
@@ -22,6 +38,8 @@ import { partIndex } from "./variables";
 
 /** How long typing must pause before the configuration is checked, in milliseconds. */
 const checkDelayMs = 500;
+/** How long changes wait before they are kept in the browser, in milliseconds. */
+const saveDelayMs = 400;
 /** The smallest sizes of the panels, and the width of a splitter, in CSS pixels. */
 const panelMinWidth = 180;
 const chartsMinWidth = 260;
@@ -30,6 +48,8 @@ const logMinHeight = 40;
 const workMinHeight = 260;
 /** How many unpinned runs the list of runs keeps. */
 const runsKept = 8;
+/** Files longer than this, in characters, are given to Flukt but not shown in the editor. */
+const maxEditorLength = 4_000_000;
 
 type Tab = "editor" | "outputs" | "charts";
 
@@ -59,15 +79,56 @@ function withRun(history: RunRecord[], run: RunRecord): RunRecord[] {
   return all.filter((r) => !dropped.has(r.number));
 }
 
+/** How the app shows a project, as the project keeps it. */
+function viewOf(charts: ChartSpec[], units: Record<string, string>, file: string): ProjectView {
+  return { charts: charts.map(({ x, ys }) => ({ x, ys })), units, file };
+}
+
+/** A list of paths for a message, shortened when long. */
+function listed(paths: string[], most = 4): string {
+  return paths.length <= most ? paths.join(", ") : `${paths.slice(0, most).join(", ")} and ${paths.length - most} more`;
+}
+
+interface Layout {
+  editorWidth: number;
+  outputsWidth: number;
+  logHeight: number;
+}
+
+function recalledLayout(): Partial<Layout> {
+  const l = recall("layout");
+  if (l === null || typeof l !== "object") return {};
+  const out: Partial<Layout> = {};
+  for (const k of ["editorWidth", "outputsWidth", "logHeight"] as const) {
+    const v = (l as Record<string, unknown>)[k];
+    if (typeof v === "number" && Number.isFinite(v) && v > 0) out[k] = v;
+  }
+  return out;
+}
+
+interface Notice {
+  text: string;
+  bad: boolean;
+}
+
 export function App() {
   const [engine, setEngine] = useState<Engine | null>(null);
   const [engineError, setEngineError] = useState("");
   const [info, setInfo] = useState<FluktInfo | null>(null);
 
-  const [exampleFile, setExampleFile] = useState(examples[0]?.file ?? "");
-  const [project, setProject] = useState<Project | null>(null);
-  const [original, setOriginal] = useState("");
-  const [text, setText] = useState("");
+  // The projects in this browser, the open one, and for an example Flukt's version of its files.
+  const store = useRef<ProjectStore | null>(null);
+  const [lasting, setLasting] = useState(true);
+  const [projects, setProjects] = useState<ProjectInfo[]>([]);
+  const [project, setProject] = useState<StoredProject | null>(null);
+  const [original, setOriginal] = useState<Files | null>(null);
+  /** The file in the editor. */
+  const [shown, setShown] = useState("");
+  /** New each time a project opens, for the editor's models. */
+  const [scope, setScope] = useState(0);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [shareLink, setShareLink] = useState<string | null>(null);
+  const [dropping, setDropping] = useState(false);
 
   const [variables, setVariables] = useState<VariableInfo[] | null>(null);
   const [check, setCheck] = useState<CheckResult | null>(null);
@@ -86,16 +147,27 @@ export function App() {
   /** The number of the run whose simulation the worker keeps, for downloads. */
   const [kept, setKept] = useState<number | null>(null);
   const runCount = useRef(0);
-  // Opening another example begins a new generation; a run of an earlier one shows nothing.
+  // Opening another project begins a new generation; a run of an earlier one shows nothing.
   const generation = useRef(0);
 
-  // The sizes of the panels, which the splitters between them set.
+  // The sizes of the panels, which the splitters between them set, kept for the next visit.
   const viewportWidth = useViewportWidth();
   const viewportHeight = useViewportHeight();
-  const [editorWidth, setEditorWidth] = useState(() => Math.round(window.innerWidth * 0.38));
-  const [outputsWidth, setOutputsWidth] = useState(304);
-  const [logHeight, setLogHeight] = useState(() => Math.round(window.innerHeight * 0.2));
+  const [editorWidth, setEditorWidth] = useState(() => recalledLayout().editorWidth ?? Math.round(window.innerWidth * 0.38));
+  const [outputsWidth, setOutputsWidth] = useState(() => recalledLayout().outputsWidth ?? 304);
+  const [logHeight, setLogHeight] = useState(() => recalledLayout().logHeight ?? Math.round(window.innerHeight * 0.2));
   const [tab, setTab] = useState<Tab>("editor");
+  useEffect(() => {
+    const timer = setTimeout(() => remember("layout", { editorWidth, outputsWidth, logHeight } satisfies Layout), 300);
+    return () => clearTimeout(timer);
+  }, [editorWidth, outputsWidth, logHeight]);
+
+  const say = useCallback((text: string, bad = false) => setNotice({ text, bad }), []);
+  useEffect(() => {
+    if (!notice || notice.bad) return;
+    const timer = setTimeout(() => setNotice(null), 10_000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   // Flukt starts once; the strict mode of development starts and ends it twice.
   useEffect(() => {
@@ -121,46 +193,38 @@ export function App() {
     };
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    loadExample(exampleFile).then(
-      (p) => {
-        if (cancelled) return;
-        const main = p.files[p.main] ?? "";
-        const example = examples.find((e) => e.file === exampleFile);
-        setProject(p);
-        setOriginal(main);
-        setText(main);
-        setVariables(null);
-        setCheck(null);
-        setResult(null);
-        setHistory([]);
-        setKept(null);
-        setLive(null);
-        runCount.current = 0;
-        nextChartId.current = 2;
-        setCharts([{ id: 1, x: example?.x ?? "time", ys: example ? [example.y] : [] }]);
-        setChosen(1);
-      },
-      (e: unknown) => {
-        if (!cancelled) setEngineError(errorMessage(e));
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [exampleFile]);
+  const main = project?.main ?? "";
+  const mainContent = project?.files[main];
+  /** The configuration Run runs. */
+  const text = typeof mainContent === "string" ? mainContent : "";
+  const changed = useMemo(
+    () => !!project?.example && !!original && !sameFiles(project.files, original),
+    [project, original],
+  );
 
   const current = useCallback(
-    (): Project | null => (project ? { main: project.main, files: { ...project.files, [project.main]: text } } : null),
-    [project, text],
+    (): Project | null =>
+      project && typeof project.files[project.main] === "string"
+        ? { main: project.main, files: textFiles(project.files) }
+        : null,
+    [project],
   );
+
+  // Which schema checks each JSON file in the editor.
+  useEffect(() => {
+    const uses: SchemaUse[] = [];
+    for (const [path, content] of Object.entries(project?.files ?? {})) {
+      if (!isJson(path) || typeof content !== "string") continue;
+      uses.push({ uri: fileUri(scope, path).toString(), kind: jsonKind(content), reference: schemaReference(content) });
+    }
+    setSchemaUses(uses);
+  }, [project, scope]);
 
   // What the editor completes and the Outputs panel lists: the model's variables once it is set
   // up, Flukt's built-in ones until then.
   const builtins = info?.builtins;
-  const listed = useMemo(() => variables ?? builtins ?? [], [variables, builtins]);
-  const parts = useMemo(() => partIndex(listed), [listed]);
+  const outputs = useMemo(() => variables ?? builtins ?? [], [variables, builtins]);
+  const parts = useMemo(() => partIndex(outputs), [outputs]);
   useEffect(() => {
     setVocabulary(partIndex([...(builtins ?? []), ...(variables ?? [])]));
   }, [builtins, variables]);
@@ -190,10 +254,10 @@ export function App() {
 
   const latest = history[history.length - 1];
 
-  // What a run needs, as of the last render, for starting runs from callbacks.
-  const now = useRef({ engine, current, text, record, handle });
+  // What callbacks of events, timers and the engine need, as of the last render.
+  const now = useRef({ engine, current, text, record, handle, project, original, charts, units, shown, projects });
   useEffect(() => {
-    now.current = { engine, current, text, record, handle };
+    now.current = { engine, current, text, record, handle, project, original, charts, units, shown, projects };
   });
 
   /** Starts a run, recording `recordNow` if given (else the charts' outputs as last rendered). */
@@ -237,6 +301,449 @@ export function App() {
     });
   }, []);
   const runAgain = useRef(false);
+
+  // ---- Projects: opening, keeping, and making them (design note, section 5).
+
+  /** What was last kept of the open project, to keep only what changed. */
+  const saved = useRef<{ project: StoredProject | null; charts: ChartSpec[]; units: Record<string, string> }>({
+    project: null,
+    charts: [],
+    units: {},
+  });
+
+  /** Keeps the open project in the browser now, if it changed since it was last kept. */
+  const keepNow = useCallback(() => {
+    const { project, original, charts, units, shown } = now.current;
+    const s = saved.current;
+    if (!store.current || !project || (s.project === project && s.charts === charts && s.units === units)) return;
+    saved.current = { project, charts, units };
+    const entry: StoredProject = {
+      ...project,
+      modified: Date.now(),
+      view: viewOf(charts, units, shown),
+      ...(project.example ? { changed: !!original && !sameFiles(project.files, original) } : {}),
+    };
+    store.current.save(entry).then(
+      () => setProjects((list) => [...list.filter((p) => p.id !== entry.id), infoOf(entry)]),
+      (e: unknown) => say(`This browser could not keep the project: ${errorMessage(e)}`, true),
+    );
+  }, [say]);
+
+  useEffect(() => {
+    const s = saved.current;
+    if (!project || (s.project === project && s.charts === charts && s.units === units)) return;
+    const timer = setTimeout(keepNow, saveDelayMs);
+    return () => clearTimeout(timer);
+  }, [project, charts, units, keepNow]);
+
+  // Changes still waiting are kept when the page is left or hidden.
+  useEffect(() => {
+    const hidden = () => {
+      if (document.visibilityState === "hidden") keepNow();
+    };
+    window.addEventListener("pagehide", keepNow);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("pagehide", keepNow);
+      document.removeEventListener("visibilitychange", hidden);
+    };
+  }, [keepNow]);
+
+  /** Shows a project: its files, its charts as it last had them, and no runs yet. */
+  const show = useCallback((p: StoredProject, flukts: Files | null) => {
+    ++generation.current;
+    now.current.handle?.stop();
+    const example = examples.find((e) => e.file === p.example);
+    const views = p.view?.charts.length ? p.view.charts : [{ x: example?.x ?? "time", ys: example ? [example.y] : [] }];
+    const specs = views.map((c, i) => ({ id: i + 1, x: c.x, ys: c.ys }));
+    const chosenUnits = p.view?.units ?? {};
+    saved.current = { project: p, charts: specs, units: chosenUnits };
+    setProject(p);
+    setOriginal(flukts);
+    setShown(p.view?.file !== undefined && p.view.file in p.files ? p.view.file : p.main);
+    setScope((s) => s + 1);
+    setVariables(null);
+    setCheck(null);
+    setResult(null);
+    setHistory([]);
+    setKept(null);
+    setLive(null);
+    runCount.current = 0;
+    nextChartId.current = specs.length + 1;
+    setCharts(specs);
+    setChosen(1);
+    setUnits(chosenUnits);
+    remember("project", p.id);
+  }, []);
+
+  const opening = useRef(0);
+
+  /** Opens a project of the browser's, or an example: its copy if it has one, else Flukt's. */
+  const openProject = useCallback(
+    async (id: string) => {
+      const s = store.current;
+      if (!s) return;
+      keepNow();
+      const ticket = ++opening.current;
+      try {
+        const file = exampleOf(id);
+        const example = examples.find((e) => e.file === file);
+        if (file !== null && !example) throw new Error(`there is no example ${file}`);
+        const flukts = example ? (await loadExample(example.file)).files : null;
+        const stored = await s.load(id);
+        if (ticket !== opening.current) return;
+        if (stored) show(stored, flukts);
+        else if (example && flukts) {
+          show({ id, name: example.title, example: example.file, changed: false, main: example.file, modified: 0, view: null, files: flukts }, flukts);
+        } else throw new Error("it is no longer in this browser");
+      } catch (e) {
+        say(`The project could not be opened: ${errorMessage(e)}`, true);
+      }
+    },
+    [keepNow, show, say],
+  );
+
+  /** Keeps a new project in the browser, and opens it. */
+  const addProject = useCallback(
+    async (p: StoredProject) => {
+      keepNow();
+      try {
+        await store.current?.save(p);
+      } catch (e) {
+        say(`This browser could not keep the project: ${errorMessage(e)}`, true);
+      }
+      setProjects((list) => [...list.filter((q) => q.id !== p.id), infoOf(p)]);
+      ++opening.current;
+      show(p, null);
+    },
+    [keepNow, show, say],
+  );
+
+  const takenNames = () => now.current.projects.filter((p) => !p.example).map((p) => p.name);
+
+  /** A new project of the user's own from files of a folder or zip file. */
+  const projectFrom = async (name: string, gathered: Gathered, skipped: string[] = []) => {
+    const left = [...skipped, ...gathered.skipped];
+    const paths = Object.keys(gathered.files);
+    const main = guessMain(gathered.files);
+    if (!main) {
+      say(`There are no files to open${left.length ? `; left out: ${listed(left)}` : ""}.`, true);
+      return;
+    }
+    const p: StoredProject = {
+      id: newProjectId(),
+      name: freeName(name, takenNames()),
+      main,
+      modified: Date.now(),
+      view: null,
+      files: gathered.files,
+    };
+    await addProject(p);
+    say(
+      `Opened ${paths.length} file${paths.length === 1 ? "" : "s"} as the project "${p.name}". Run runs ${main}.` +
+        (left.length ? ` Left out: ${listed(left)}.` : ""),
+      left.length > 0,
+    );
+  };
+
+  const openZip = async (file: File) => {
+    try {
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      if (!isZip(file.name, bytes)) throw new Error(`${file.name} is not a zip file`);
+      const gathered = gather(unzipFiles(bytes));
+      await projectFrom(gathered.folder ?? file.name.replace(/\.zip$/i, ""), gathered);
+    } catch (e) {
+      say(`The zip file could not be opened: ${errorMessage(e)}`, true);
+    }
+  };
+
+  const openPicked = async (picked: PickedFiles, name: string) => {
+    try {
+      const { entries, skipped } = await readPicked(picked.files);
+      const gathered = gather(entries);
+      await projectFrom(gathered.folder ?? name, gathered, skipped);
+    } catch (e) {
+      say(`The folder could not be opened: ${errorMessage(e)}`, true);
+    }
+  };
+
+  /** Files added to the open project, at its top. */
+  const addFiles = async (picked: Picked[]) => {
+    const p = now.current.project;
+    if (!p) return;
+    let entries: FileEntry[];
+    let skipped: string[];
+    try {
+      ({ entries, skipped } = await readPicked(picked.map((f) => ({ ...f, path: baseName(f.path) }))));
+    } catch (e) {
+      say(`The files could not be read: ${errorMessage(e)}`, true);
+      return;
+    }
+    const gathered = gather(entries);
+    const added = Object.keys(gathered.files);
+    const replaced = added.filter((path) => path in p.files);
+    if (replaced.length > 0 && !window.confirm(`Replace ${listed(replaced)} in the project?`)) return;
+    setProject((q) => q && { ...q, files: { ...q.files, ...gathered.files } });
+    if (added[0]) setShown(added[0]);
+    const left = [...skipped, ...gathered.skipped];
+    say(`Added ${listed(added)}.${left.length ? ` Left out: ${listed(left)}.` : ""}`, left.length > 0);
+  };
+
+  const dropped = async (picked: Promise<PickedFiles>) => {
+    let given: PickedFiles;
+    try {
+      given = await picked;
+    } catch (e) {
+      say(`The dropped files could not be read: ${errorMessage(e)}`, true);
+      return;
+    }
+    const only = given.files.length === 1 ? given.files[0] : undefined;
+    if (!given.folder && only && /\.zip$/i.test(only.file.name)) await openZip(only.file);
+    else if (given.folder) await openPicked(given, "Dropped files");
+    else if (given.files.length > 0) await addFiles(given.files);
+  };
+
+  /** Opens the project of a share link in the address, if it holds one. */
+  const receive = async (hash: string): Promise<boolean> => {
+    let shared;
+    try {
+      shared = sharedIn(hash);
+    } catch (e) {
+      window.history.replaceState(null, "", location.pathname + location.search);
+      say(`The share link could not be opened: ${errorMessage(e)}.`, true);
+      return false;
+    }
+    if (!shared) return false;
+    // The address keeps no copy, so that a reload does not open the link again.
+    window.history.replaceState(null, "", location.pathname + location.search);
+    // A link opened again opens the project it made before, if that is unchanged.
+    for (const info of now.current.projects) {
+      if (info.example || (info.name !== shared.name && !info.name.startsWith(`${shared.name} (`))) continue;
+      const stored = await store.current?.load(info.id);
+      if (stored && stored.main === shared.main && sameFiles(stored.files, shared.files)) {
+        keepNow();
+        ++opening.current;
+        show(stored, null);
+        say(`This link's project is here already, as "${stored.name}".`);
+        return true;
+      }
+    }
+    const p: StoredProject = {
+      id: newProjectId(),
+      name: freeName(shared.name, takenNames()),
+      main: shared.main,
+      modified: Date.now(),
+      view: shared.view,
+      files: shared.files,
+    };
+    await addProject(p);
+    say(`Opened the shared project "${p.name}". It is now a project of your own in this browser.`);
+    return true;
+  };
+
+  // What window events call, as of the last render.
+  const handlers = useRef({ receive, dropped });
+  useEffect(() => {
+    handlers.current = { receive, dropped };
+  });
+
+  // The store of projects, then the project of a share link, else the one open last time.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const s = await openStore();
+      const list = await s.list().catch(() => []);
+      if (cancelled) return;
+      store.current = s;
+      now.current.projects = list;
+      setLasting(s.lasting);
+      setProjects(list);
+      if (await handlers.current.receive(location.hash)) return;
+      const last = recall("project");
+      const known =
+        typeof last === "string" &&
+        (examples.some((e) => exampleId(e.file) === last) || list.some((p) => p.id === last));
+      await openProject(known ? last : exampleId(examples[0]?.file ?? ""));
+    })();
+    const hashChanged = () => void handlers.current.receive(location.hash);
+    window.addEventListener("hashchange", hashChanged);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("hashchange", hashChanged);
+    };
+  }, [openProject]);
+
+  // Files dragged over the page: a folder or zip file opens as a project, files join this one.
+  useEffect(() => {
+    let depth = 0;
+    const withFiles = (e: DragEvent) => e.dataTransfer?.types.includes("Files") ?? false;
+    const enter = (e: DragEvent) => {
+      if (!withFiles(e)) return;
+      e.preventDefault();
+      ++depth;
+      setDropping(true);
+    };
+    const over = (e: DragEvent) => {
+      if (!withFiles(e)) return;
+      // Monaco would otherwise take the drop as text.
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+    };
+    const leave = (e: DragEvent) => {
+      if (!withFiles(e)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) setDropping(false);
+    };
+    const drop = (e: DragEvent) => {
+      if (!withFiles(e) || !e.dataTransfer) return;
+      e.preventDefault();
+      e.stopPropagation();
+      depth = 0;
+      setDropping(false);
+      void handlers.current.dropped(droppedFiles(e.dataTransfer));
+    };
+    const options = { capture: true };
+    window.addEventListener("dragenter", enter, options);
+    window.addEventListener("dragover", over, options);
+    window.addEventListener("dragleave", leave, options);
+    window.addEventListener("drop", drop, options);
+    return () => {
+      window.removeEventListener("dragenter", enter, options);
+      window.removeEventListener("dragover", over, options);
+      window.removeEventListener("dragleave", leave, options);
+      window.removeEventListener("drop", drop, options);
+    };
+  }, []);
+
+  const choose = (id: string) => {
+    if (id !== project?.id) void openProject(id);
+  };
+
+  const copyProject = () => {
+    if (!project) return;
+    const name = window.prompt("Name of the copy:", freeName(`${project.name} (copy)`, takenNames()));
+    if (name === null || !name.trim()) return;
+    void addProject({
+      id: newProjectId(),
+      name: freeName(name.trim(), takenNames()),
+      main: project.main,
+      modified: Date.now(),
+      view: viewOf(charts, units, shown),
+      files: { ...project.files },
+    });
+  };
+
+  const renameProject = () => {
+    if (!project || project.example) return;
+    const name = window.prompt("New name of the project:", project.name);
+    if (name === null || !name.trim() || name.trim() === project.name) return;
+    const others = takenNames().filter((n) => n !== project.name);
+    setProject({ ...project, name: freeName(name.trim(), others) });
+  };
+
+  /** Takes the open project out of the browser: the user's own, or an example's copy. */
+  const forget = async (id: string) => {
+    // Nothing waiting is kept any more.
+    saved.current = { project: now.current.project, charts: now.current.charts, units: now.current.units };
+    try {
+      await store.current?.remove(id);
+    } catch (e) {
+      say(`This browser could not delete the project: ${errorMessage(e)}`, true);
+      return false;
+    }
+    setProjects((list) => list.filter((p) => p.id !== id));
+    return true;
+  };
+
+  const deleteProject = async () => {
+    if (!project || project.example) return;
+    if (!window.confirm(`Delete the project "${project.name}" from this browser? This cannot be undone.`)) return;
+    if (await forget(project.id)) {
+      say(`Deleted "${project.name}".`);
+      await openProject(exampleId(examples[0]?.file ?? ""));
+    }
+  };
+
+  const resetExample = async () => {
+    if (!project?.example) return;
+    if (!window.confirm(`Reset "${project.name}" to Flukt's version? Your changes to its files are lost.`)) return;
+    if (await forget(project.id)) await openProject(project.id);
+  };
+
+  const saveZip = () => {
+    if (!project) return;
+    save(zipProject(project.name, project.files) as BlobPart, "application/zip", `${safeFileName(project.name)}.zip`);
+  };
+
+  const share = () => {
+    if (!project) return;
+    const binary = Object.keys(project.files).filter((path) => typeof project.files[path] !== "string");
+    if (binary.length > 0) {
+      say(`A link holds only text files, and ${listed(binary)} ${binary.length === 1 ? "is" : "are"} not. Save the project as a zip file instead.`, true);
+      return;
+    }
+    const hash = shareHash({ name: project.name, main: project.main, files: textFiles(project.files), view: viewOf(charts, units, shown) });
+    if (hash.length > maxLinkLength) {
+      say(
+        `This project is too large for a link: ${hash.length.toLocaleString("en-GB")} characters compressed, beyond ${maxLinkLength.toLocaleString("en-GB")}. Save it as a zip file instead.`,
+        true,
+      );
+      return;
+    }
+    setShareLink(`${location.origin}${location.pathname}#${hash}`);
+  };
+
+  // ---- The files of the open project.
+
+  const editFile = (path: string, value: string) =>
+    setProject((p) => (p && p.files[path] !== value ? { ...p, files: { ...p.files, [path]: value } } : p));
+
+  const askPath = (question: string, suggestion: string): string | null => {
+    const answer = window.prompt(question, suggestion);
+    if (answer === null) return null;
+    const path = cleanPath(answer.trim());
+    if (!path) say(`"${answer}" is not a path inside the project.`, true);
+    return path;
+  };
+
+  const newFile = () => {
+    if (!project) return;
+    const path = askPath("Path of the new file, such as data/table.csv or lua/script.lua:", "");
+    if (!path) return;
+    if (path in project.files) {
+      say(`The project has ${path} already.`, true);
+      return;
+    }
+    const files = { ...project.files, [path]: "" };
+    setProject({ ...project, files, main: project.main || (isJson(path) ? path : "") });
+    setShown(path);
+  };
+
+  const renameFile = (from: string) => {
+    if (!project) return;
+    const to = askPath(`New path of ${from}. Files that name it are not changed.`, from);
+    if (!to || to === from) return;
+    if (to in project.files) {
+      say(`The project has ${to} already.`, true);
+      return;
+    }
+    const files: Files = {};
+    for (const [path, content] of Object.entries(project.files)) files[path === from ? to : path] = content;
+    setProject({ ...project, files, main: project.main === from ? to : project.main });
+    setShown(to);
+  };
+
+  const deleteFile = (path: string) => {
+    if (!project || !window.confirm(`Delete ${path} from the project?`)) return;
+    const files = { ...project.files };
+    delete files[path];
+    const main = project.main === path ? (guessMain(files) ?? "") : project.main;
+    setProject({ ...project, files, main });
+    setShown(main || (Object.keys(files)[0] ?? ""));
+  };
+
+  // ---- Charts and runs.
 
   /** Whether plotting `names` needs another run: there was a run, and it did not record them. */
   const needsRun = (names: string[]) => !!latest && names.some((n) => !columnOf(latest.result, n));
@@ -317,7 +824,7 @@ export function App() {
   const pin = (number: number) =>
     setHistory((list) => list.map((r) => (r.number === number ? { ...r, pinned: !r.pinned } : r)));
 
-  const base = exampleFile.replace(/\.jsonc?$/, "");
+  const base = baseName(main).replace(/\.jsonc?$/i, "") || "webflukt";
   const download = (recorder: string, format: RecordingFormat) => {
     if (!engine) return;
     engine.recording(recorder, format).then(
@@ -329,7 +836,9 @@ export function App() {
 
   const copyRecorder = () => {
     const config = parseConfiguration(text);
-    if (config) setText(copyRecorderInto(text, record, freeRecorderName(config)));
+    if (!config) return;
+    editFile(main, copyRecorderInto(text, record, freeRecorderName(config)));
+    setShown(main);
   };
 
   // Flukt's problem with the configuration, marked in the editor where it is.
@@ -345,39 +854,54 @@ export function App() {
     return found && range ? { message: found.message, range } : null;
   }, [check, result, text]);
 
-  const chooseExample = (file: string) => {
-    if (text !== original && !window.confirm(`Discard your changes to ${exampleFile}?`)) return;
-    ++generation.current;
-    handle?.stop();
-    setExampleFile(file);
-  };
-
   const state: EngineState = engineError && !engine ? "broken" : !engine ? "loading" : handle ? "running" : "ready";
-  const example = examples.find((e) => e.file === exampleFile);
   const chartName = `Chart ${Math.max(1, charts.findIndex((c) => c.id === chosenChart?.id) + 1)}`;
   const shownRun = latest?.result ?? null;
+
+  // The editor shows text files of a sensible length. While another file is described instead,
+  // it stays, hidden, on the main configuration, so that it keeps its models and undo history.
+  const shownContent = project?.files[shown];
+  const editable = typeof shownContent === "string" && shownContent.length <= maxEditorLength;
+  const editorPath = editable ? shown : main;
+  const editorValue = project?.files[editorPath];
 
   return (
     <div className="app">
       <header className="top">
         <h1>WebFlukt</h1>
-        <label className="example">
-          <span>Example</span>
-          <select value={exampleFile} onChange={(e) => chooseExample(e.target.value)} data-testid="example">
-            {examples.map((e) => (
-              <option key={e.file} value={e.file}>
-                {e.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <span className="file" title={example ? descriptionOf(original) : ""}>
-          {project?.main}
-          {text !== original ? " (changed)" : ""}
-        </span>
+        <ProjectBar
+          examples={examples}
+          projects={projects}
+          open={project?.id ?? ""}
+          name={project?.name ?? ""}
+          changed={changed}
+          description={descriptionOf(text)}
+          lasting={lasting}
+          onOpen={choose}
+          onCopy={copyProject}
+          onRename={renameProject}
+          onReset={() => void resetExample()}
+          onDelete={() => void deleteProject()}
+          onZipIn={(file) => void openZip(file)}
+          onFolderIn={(list) => void openPicked(chosenFiles(list), "Folder")}
+          onZipOut={saveZip}
+          onShare={share}
+        />
+        <span className="spacer" />
+        <a className="licences" href={`${import.meta.env.BASE_URL}licences.html`} target="_blank" rel="noopener">
+          Licences
+        </a>
         <span className="version" data-testid="version">
           {info ? `Flukt ${info.version} (${info.revision})` : ""}
         </span>
+        {notice && (
+          <p className={`notice${notice.bad ? " bad" : ""}`} role="status" data-testid="notice">
+            <span>{notice.text}</span>
+            <button type="button" aria-label="Dismiss" onClick={() => setNotice(null)}>
+              ×
+            </button>
+          </p>
+        )}
       </header>
       <nav className="tabs" aria-label="Panels">
         {(["editor", "outputs", "charts"] as const).map((t) => (
@@ -394,7 +918,49 @@ export function App() {
         }}
       >
         <section className="panel editor-panel" aria-label="Configuration">
-          {project && <Editor path={project.main} value={text} onChange={setText} onRun={() => startRun()} problem={problem} />}
+          {project && (
+            <FileTabs
+              paths={Object.keys(project.files)}
+              main={main}
+              shown={shown}
+              onShow={setShown}
+              onNew={newFile}
+              onAdd={(list) => void addFiles(chosenFiles(list).files)}
+              onMain={(path) => setProject({ ...project, main: path })}
+              onRename={renameFile}
+              onDelete={deleteFile}
+            />
+          )}
+          {project && typeof editorValue === "string" && (
+            <div className="editor-host" hidden={!editable}>
+              <Editor
+                scope={scope}
+                path={editorPath}
+                value={editorValue}
+                onChange={editFile}
+                onRun={() => startRun()}
+                problem={editorPath === main ? problem : null}
+              />
+            </div>
+          )}
+          {project && !editable && (
+            <div className="file-info" data-testid="file-info">
+              {shown === "" ? (
+                <p>This project has no files. Add one with Files, New file, or drop files onto the page.</p>
+              ) : typeof shownContent === "string" ? (
+                <p>
+                  {shown} is too long to show here ({shownContent.length.toLocaleString("en-GB")} characters). Flukt
+                  reads it as usual.
+                </p>
+              ) : (
+                <p>
+                  {shown} is not a text file ({(shownContent?.length ?? 0).toLocaleString("en-GB")} bytes). It is kept
+                  with the project and saved in its zip file, but Flukt in the browser reads only text files, so
+                  Flukt does not see it.
+                </p>
+              )}
+            </div>
+          )}
         </section>
         <Splitter
           between="columns"
@@ -405,7 +971,7 @@ export function App() {
           label="Width of the configuration"
         />
         <OutputsPanel
-          variables={listed}
+          variables={outputs}
           ofModel={variables !== null}
           recordedByConfiguration={shownRun ? ownRecordedNames(shownRun) : new Set()}
           ticked={new Set(chosenChart?.ys ?? [])}
@@ -461,6 +1027,16 @@ export function App() {
         />
         <EventLog result={result} />
       </footer>
+      {shareLink !== null && <ShareDialog link={shareLink} onClose={() => setShareLink(null)} />}
+      {dropping && (
+        <div className="drop-overlay" aria-hidden="true">
+          <p>
+            Drop a folder or a zip file to open it as a project,
+            <br />
+            or files to add them to this one.
+          </p>
+        </div>
+      )}
     </div>
   );
 }
