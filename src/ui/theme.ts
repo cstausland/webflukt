@@ -13,6 +13,21 @@ export function useDarkMode(): boolean {
   );
 }
 
+function onResize(notify: () => void): () => void {
+  window.addEventListener("resize", notify);
+  return () => window.removeEventListener("resize", notify);
+}
+
+/** The width of the browser's window, following changes. */
+export function useViewportWidth(): number {
+  return useSyncExternalStore(onResize, () => window.innerWidth);
+}
+
+/** The height of the browser's window, following changes. */
+export function useViewportHeight(): number {
+  return useSyncExternalStore(onResize, () => window.innerHeight);
+}
+
 /** The value of a colour defined in app.css. */
 export function cssColour(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim();

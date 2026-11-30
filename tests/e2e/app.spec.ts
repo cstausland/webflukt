@@ -215,6 +215,38 @@ test("a recording downloads as CSV and JSON with the same values", async ({ page
   expect(Number(await chart(page).locator(".chart").getAttribute("data-rows"))).toBe(rows.length);
 });
 
+test("the panels are resized by dragging the bars between them, or with the arrow keys", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await open(page);
+  const width = async (name: string) => (await page.getByRole("region", { name, exact: true }).boundingBox())!.width;
+  const logHeight = async () => (await page.locator(".log-body").boundingBox())!.height;
+  const drag = async (label: string, dx: number, dy: number) => {
+    const box = (await page.getByRole("separator", { name: label }).boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy, { steps: 5 });
+    await page.mouse.up();
+  };
+  const near = (a: number, b: number) => expect(Math.abs(a - b)).toBeLessThan(3);
+
+  const outputs = await width("Outputs");
+  await drag("Width of the outputs", 100, 0);
+  near(await width("Outputs"), outputs + 100);
+  await page.getByRole("separator", { name: "Width of the outputs" }).press("ArrowLeft");
+  near(await width("Outputs"), outputs + 76);
+
+  const editor = await width("Configuration");
+  await drag("Width of the configuration", -80, 0);
+  near(await width("Configuration"), editor - 80);
+
+  // Dragging the bar above the events up makes them taller.
+  const log = await logHeight();
+  await drag("Height of the events", 0, -60);
+  near(await logHeight(), log + 60);
+  await page.getByRole("separator", { name: "Height of the events" }).press("ArrowDown");
+  near(await logHeight(), log + 36);
+});
+
 test("Stop ends a long run, and the next run goes on as usual", async ({ page }) => {
   await open(page, "satellite_orbit.jsonc");
   // A thousand days instead of one.

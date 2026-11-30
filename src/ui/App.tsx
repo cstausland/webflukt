@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Engine, type RunHandle } from "../engine/engine";
 import { copyRecorderInto, freeRecorderName, parseConfiguration } from "../engine/recorder";
 import { errorMessage } from "../engine/runner";
@@ -16,11 +16,18 @@ import { rangeOf } from "./places";
 import { RunBar, type EngineState } from "./RunBar";
 import { columnOf, LiveRun, ownRecordedNames, type RunData, type RunRecord } from "./series";
 import { Splitter } from "./Splitter";
+import { useViewportHeight, useViewportWidth } from "./theme";
 import { defaultUnit } from "./units";
 import { partIndex } from "./variables";
 
 /** How long typing must pause before the configuration is checked, in milliseconds. */
 const checkDelayMs = 500;
+/** The smallest sizes of the panels, and the width of a splitter, in CSS pixels. */
+const panelMinWidth = 180;
+const chartsMinWidth = 260;
+const splitterWidth = 6;
+const logMinHeight = 40;
+const workMinHeight = 260;
 /** How many unpinned runs the list of runs keeps. */
 const runsKept = 8;
 
@@ -82,7 +89,12 @@ export function App() {
   // Opening another example begins a new generation; a run of an earlier one shows nothing.
   const generation = useRef(0);
 
-  const [split, setSplit] = useState(0.4);
+  // The sizes of the panels, which the splitters between them set.
+  const viewportWidth = useViewportWidth();
+  const viewportHeight = useViewportHeight();
+  const [editorWidth, setEditorWidth] = useState(() => Math.round(window.innerWidth * 0.38));
+  const [outputsWidth, setOutputsWidth] = useState(304);
+  const [logHeight, setLogHeight] = useState(() => Math.round(window.innerHeight * 0.2));
   const [tab, setTab] = useState<Tab>("editor");
 
   // Flukt starts once; the strict mode of development starts and ends it twice.
@@ -374,11 +386,24 @@ export function App() {
           </button>
         ))}
       </nav>
-      <main className="work" data-tab={tab} style={{ gridTemplateColumns: `${split}fr auto 19rem ${1 - split}fr` }}>
+      <main
+        className="work"
+        data-tab={tab}
+        style={{
+          gridTemplateColumns: `minmax(0, ${editorWidth}px) auto minmax(0, ${outputsWidth}px) auto minmax(${chartsMinWidth}px, 1fr)`,
+        }}
+      >
         <section className="panel editor-panel" aria-label="Configuration">
           {project && <Editor path={project.main} value={text} onChange={setText} onRun={() => startRun()} problem={problem} />}
         </section>
-        <Splitter value={split} onChange={setSplit} label="Width of the editor" />
+        <Splitter
+          between="columns"
+          value={editorWidth}
+          min={panelMinWidth}
+          max={Math.max(panelMinWidth, viewportWidth - outputsWidth - chartsMinWidth - 2 * splitterWidth)}
+          onChange={setEditorWidth}
+          label="Width of the configuration"
+        />
         <OutputsPanel
           variables={listed}
           ofModel={variables !== null}
@@ -387,6 +412,14 @@ export function App() {
           chartName={chartName}
           onToggle={toggle}
           onCopyRecorder={record.length > 1 && parseConfiguration(text) ? copyRecorder : null}
+        />
+        <Splitter
+          between="columns"
+          value={outputsWidth}
+          min={panelMinWidth}
+          max={Math.max(panelMinWidth, viewportWidth - editorWidth - chartsMinWidth - 2 * splitterWidth)}
+          onChange={setOutputsWidth}
+          label="Width of the outputs"
         />
         <ChartsPanel
           charts={charts}
@@ -408,7 +441,15 @@ export function App() {
           baseName={base}
         />
       </main>
-      <footer className="bottom">
+      <Splitter
+        between="rows"
+        value={logHeight}
+        min={logMinHeight}
+        max={Math.max(logMinHeight, viewportHeight - workMinHeight)}
+        onChange={setLogHeight}
+        label="Height of the events"
+      />
+      <footer className="bottom" style={{ "--log-height": `${logHeight}px` } as CSSProperties}>
         <RunBar
           engine={state}
           engineError={engineError}
