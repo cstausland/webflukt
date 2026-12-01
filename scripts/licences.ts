@@ -129,8 +129,8 @@ export function collectLicences(root: string): Licences {
       name: "Flukt",
       version: `${manifest.flukt.version} (${manifest.flukt.revision})`,
       licence: list.flukt.licence,
-      // As Flukt's own documentation (docs/cpp.md) gives it.
-      source: "https://github.com/cstausland/FRIBS2",
+      // Flukt's public repository.
+      source: "https://github.com/cstausland/flukt",
       text: text(list.flukt.file),
     },
     inFlukt: list.components.map((c) => ({

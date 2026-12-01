@@ -1,6 +1,6 @@
 # WebFlukt
 
-WebFlukt is [Flukt](https://github.com/cstausland/FRIBS2) in the browser. You edit a Flukt configuration, run it with Flukt compiled to WebAssembly, choose the variables to look at and see them plotted. Change a number, run again and compare. Everything runs on your own computer; nothing you type or run is sent anywhere.
+WebFlukt is [Flukt](https://github.com/cstausland/flukt) in the browser. You edit a Flukt configuration, run it with Flukt compiled to WebAssembly, choose the variables to look at and see them plotted. Change a number, run again and compare. Everything runs on your own computer; nothing you type or run is sent anywhere.
 
 WebFlukt is a working name.
 
@@ -10,7 +10,7 @@ WebFlukt is a working name.
 
 ## Working on it
 
-It needs Node.js 24 or later. After `npm ci`:
+It needs Node.js 24 or later. After `npm ci`, with `<Flukt folder>` a checkout of [Flukt](https://github.com/cstausland/flukt):
 
 | Command | What it does |
 |---|---|
@@ -20,8 +20,8 @@ It needs Node.js 24 or later. After `npm ci`:
 | `npm run build` | The site, in `dist/` |
 | `npm run preview` | `dist/` as GitHub Pages will serve it, at http://localhost:4173/webflukt/ |
 | `npm run e2e` | The browser tests against the preview, in Chromium, Firefox and WebKit (`npx playwright install` first; `-- --project=chromium` for one) |
-| `npm run update-data -- ../FRIBS2 [eop]` | The data files WebFlukt hosts into `public/data/`, fetched by Flukt's `flukt download`, and their catalogue `src/project/datafiles.json`; `eop` refreshes only the IERS file, as each release should |
-| `npm run update-flukt -- ../FRIBS2` | Flukt's module, schemas, examples and licences into `vendor/flukt/`, and native Flukt's reference results into `tests/reference/`, from a Flukt checkout built natively and for WebAssembly at a clean revision |
+| `npm run update-data -- <Flukt folder> [eop]` | The data files WebFlukt hosts into `public/data/`, fetched by Flukt's `flukt download`, and their catalogue `src/project/datafiles.json`; `eop` refreshes only the IERS file, as each release should |
+| `npm run update-flukt -- <Flukt folder>` | Flukt's module, schemas, examples and licences into `vendor/flukt/`, and native Flukt's reference results into `tests/reference/`, from a Flukt checkout built natively and for WebAssembly at a clean revision |
 
 The layout:
 
