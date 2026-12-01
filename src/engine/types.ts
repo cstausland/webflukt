@@ -2,11 +2,12 @@
 
 import type { MainModule, Model, Simulation } from "../../vendor/flukt/flukt.js";
 
-/** The files of a configuration: the main file and every file it reads, by the paths it uses. */
+/** The files of a configuration: the main file and every file it reads, by the paths it uses.
+ *  Text files are strings; files that are not text, such as JPL's ephemerides, are bytes. */
 export interface Project {
   /** The path of the main configuration among `files`. */
   main: string;
-  files: Record<string, string>;
+  files: Record<string, string | Uint8Array>;
 }
 
 /** A recording as Flukt gives it: columns, their units, and the data column by column. */

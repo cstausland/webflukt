@@ -692,6 +692,35 @@ h2 {
   white-space: normal;
 }
 
+/* The data files a configuration names. */
+.data-files {
+  list-style: none;
+  margin: 0;
+  padding: 0.3rem 0.8rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.9em;
+}
+
+.data-files li {
+  padding: 0.05rem 0;
+}
+
+.data-files .name {
+  font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+
+.data-files .ok {
+  color: var(--ok);
+}
+
+.data-files .bad {
+  color: var(--bad);
+}
+
+.data-files a {
+  color: var(--accent);
+}
+
 .log {
   border-top: 1px solid var(--line);
   padding: 0 0.8rem 0.3rem;

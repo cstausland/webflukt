@@ -40,7 +40,7 @@ export async function loadFlukt(): Promise<{ flukt: MainModule; memory: () => nu
 }
 
 /** An example with the files it reads, as the app opens it. */
-export function exampleProject(file: string): Project {
+export function exampleProject(file: string): Project & { files: Record<string, string> } {
   const paths = manifest.examples[file];
   if (!paths) throw new Error(`${file} is not a vendored example`);
   const files: Record<string, string> = {};

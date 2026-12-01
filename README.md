@@ -4,7 +4,7 @@ WebFlukt is [Flukt](https://github.com/cstausland/FRIBS2) in the browser. You ed
 
 WebFlukt is a working name.
 
-**Status:** parts 1, 2 and 3a of the plan in [docs/design.md](docs/design.md) are built: the editor with Flukt's schemas, completion of variable names and errors marked where they are; the examples; Run and Stop; the Outputs panel; several charts with any x axis, units, earlier runs and events; downloads; projects of several files kept in the browser, zip files, folders and share links; and the licences page. Parts 3b and 4 (hosted data files, going public) are to come. It will be published on GitHub Pages when Flukt goes public. Where it does less than the design, [docs/simplifications.md](docs/simplifications.md) says so.
+**Status:** parts 1, 2 and 3 of the plan in [docs/design.md](docs/design.md) are built: the editor with Flukt's schemas, completion of variable names and errors marked where they are; the examples; Run and Stop; the Outputs panel; several charts with any x axis, units, earlier runs and events; downloads; projects of several files kept in the browser, zip files, folders and share links ([docs/share-links.md](docs/share-links.md)); Flukt's data files, hosted or added by the user; and the licences page. Part 4 (going public) is to come. It will be published on GitHub Pages when Flukt goes public. Where it does less than the design, [docs/simplifications.md](docs/simplifications.md) says so.
 
 **Licence:** MIT ([LICENSE](LICENSE)).
 
@@ -20,6 +20,7 @@ It needs Node.js 24 or later. After `npm ci`:
 | `npm run build` | The site, in `dist/` |
 | `npm run preview` | `dist/` as GitHub Pages will serve it, at http://localhost:4173/webflukt/ |
 | `npm run e2e` | The browser tests against the preview, in Chromium, Firefox and WebKit (`npx playwright install` first; `-- --project=chromium` for one) |
+| `npm run update-data -- ../FRIBS2 [eop]` | The data files WebFlukt hosts into `public/data/`, fetched by Flukt's `flukt download`, and their catalogue `src/project/datafiles.json`; `eop` refreshes only the IERS file, as each release should |
 | `npm run update-flukt -- ../FRIBS2` | Flukt's module, schemas, examples and licences into `vendor/flukt/`, and native Flukt's reference results into `tests/reference/`, from a Flukt checkout built natively and for WebAssembly at a clean revision |
 
 The layout:
@@ -30,5 +31,6 @@ The layout:
 | `src/ui/` | The editor, the chart and the rest of the page |
 | `src/project/` | Projects: the examples, files, the browser's store, zip files and share links |
 | `vendor/flukt/` | Flukt's built files and examples, with `flukt.json` recording their version and SHA-256 |
-| `scripts/` | `update-flukt.ts`, and `licences.ts`, which makes the licences page |
+| `public/data/` | The data files the site hosts: JPL's ephemerides and Moon orientation, the IERS's Earth orientation |
+| `scripts/` | `update-flukt.ts`, `update-data.ts`, and `licences.ts`, which makes the licences page |
 | `tests/unit/`, `tests/e2e/`, `tests/reference/` | Unit tests, browser tests, native Flukt's results |

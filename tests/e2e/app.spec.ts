@@ -492,4 +492,56 @@ test("the licences page names Flukt's parts and the packages, each with its lice
   for (const name of ["WebFlukt", "Flukt", "nlohmann/json", "Lua", "ERFA", "react", "monaco-editor", "uplot", "fflate"]) {
     await expect(licences.getByRole("heading", { level: 3, name: new RegExp(`^${name} `) })).toBeVisible();
   }
+  for (const name of ["de440s.bsp", "moon_pa_de440_200625.bpc", "finals2000A.all"]) {
+    await expect(licences.getByRole("heading", { level: 3, name: new RegExp(`^${name.replace(/\./g, "\\.")} copied `) })).toBeVisible();
+  }
+});
+
+// ---- Data files (design note, section 6).
+
+const catalogue = readJson<{ files: { name: string; hosted: { copied: string } | null }[] }>(
+  join(root, "src", "project", "datafiles.json"),
+);
+const copied = (name: string) => catalogue.files.find((f) => f.name === name)!.hosted!.copied;
+
+/** The lunar orbit example with JPL's ephemerides and the Moon's orientation from JPL. */
+function lunarWithJpl(): string {
+  const config = JSON.parse(readFileSync(join(vendor, "examples", "lunar_orbit.jsonc"), "utf8").replace(/^\s*\/\/.*$/gm, "")) as {
+    run: Record<string, unknown>;
+  };
+  config.run.ephemerides = "de440s.bsp";
+  config.run.orientation = { mode: "full", file: "moon_pa_de440_200625.bpc" };
+  return JSON.stringify(config);
+}
+
+test("hosted data files a configuration names come from the site, and from the browser's cache after a reload", async ({ page, browserName }) => {
+  const fetched: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/data/")) fetched.push(new URL(r.url()).pathname);
+  });
+  await open(page, "lunar_orbit.jsonc");
+  await replaceText(page, lunarWithJpl());
+  const bar = page.getByTestId("data-files");
+  for (const name of ["de440s.bsp", "moon_pa_de440_200625.bpc"]) {
+    await expect(bar.getByRole("listitem").filter({ hasText: name })).toContainText(`✓ WebFlukt's copy of ${copied(name)}`, { timeout: 45_000 });
+  }
+  await run(page);
+  expect(fetched.sort()).toEqual(["/webflukt/data/de440s.bsp", "/webflukt/data/moon_pa_de440_200625.bpc"]);
+
+  await page.waitForTimeout(800);
+  await page.reload();
+  await expect(bar.getByRole("listitem")).toHaveCount(2);
+  await expect(bar.getByRole("listitem").filter({ hasText: "de440s.bsp" })).toContainText("✓ WebFlukt's copy");
+  await run(page);
+  // Playwright's WebKit forgets its cache on a reload in the temporary profiles that tests use;
+  // with a profile that lasts, as Safari's does, it keeps the files as the other browsers do.
+  if (browserName !== "webkit") expect(fetched).toHaveLength(2);
+});
+
+test("a data file WebFlukt does not host: the app says where to get it", async ({ page }) => {
+  await open(page);
+  await replaceText(page, '{ "format_version": 1, "setup": { "models": { "atmosphere": { "type": "nrlmsise00", "space_weather": "SW-All.csv" } } } }');
+  const item = page.getByTestId("data-files").getByRole("listitem");
+  await expect(item).toContainText("SW-All.csv is not in the project, and WebFlukt does not host it. Get it from celestrak.org");
+  await expect(item.getByRole("link", { name: "celestrak.org" })).toHaveAttribute("href", "https://celestrak.org/SpaceData/SW-All.csv");
 });

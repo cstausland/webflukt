@@ -15,7 +15,8 @@
     "check": "tsc -b && eslint .",
     "test": "vitest run",
     "e2e": "playwright test",
-    "update-flukt": "node scripts/update-flukt.ts"
+    "update-flukt": "node scripts/update-flukt.ts",
+    "update-data": "node scripts/update-data.ts"
   },
   "dependencies": {
     "fflate": "^0.8.3",

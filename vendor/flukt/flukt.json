@@ -2,7 +2,7 @@
   "$comment": "Written by scripts/update-flukt.ts; do not edit.",
   "flukt": {
     "version": "0.1.0",
-    "revision": "8dc9efddac54"
+    "revision": "c89071e83629"
   },
   "emscripten": "4.0.10",
   "examples": {
@@ -111,13 +111,13 @@
     "examples/vehicles/f16/data/f16_inertia.jsonc": "233fa4eae7fa4c87b6469dded325c781fe8f9fcd4cbc45b992b22dee99615bbd",
     "examples/vehicles/f16/data/f16_prop.jsonc": "505945d4c384e2d1ae11c870b90526c975d6979650a9efc267d72b59e1d5f0d7",
     "examples/vehicles/f16/vehicle.jsonc": "e09383e3a63e8a892b73b5fb9ec4f2e7e802da2073de16546b1a1c1e6161dd24",
-    "flukt.d.ts": "c9793732c1e861dcb39468a406d0333ff9377ae642e99be56afe3b82491d377f",
+    "flukt.d.ts": "164c49c1022d3f99e50f6f9cec7e522e0a53f8af0eb691036889d3d3df5af7a4",
     "flukt.js": "a4d4a8cdac3b977f51ea09998b349954a7e81d7211c2076eeafc7c2d2e52e49c",
-    "flukt.wasm": "52d1895936b0c730c73b56d6bf7b18e7e05982b9634ebfe0d13ec5c8dab14b64",
+    "flukt.wasm": "9ca92e78908743a5be537cef9e51b2165698a7328c0e26106d226287108c33b2",
     "licences/erfa.txt": "b1858f9a263f22c438a455a32945da51a31a0ae25a21055da13bb7ed57cc3b51",
     "licences/flukt.txt": "57ffb71df84d2111ac174e9e529075bbe74cc8d6973cca2dfecb697dc70e17df",
     "licences/json.txt": "46a65cffd1ea955132d95a8dd921640714a8d6b537d2e4e482d31145ae95b603",
-    "licences/licences.json": "47840bb56c97c3909dd084295b064aab57284a22402b2a731390f94e0d4f5ba5",
+    "licences/licences.json": "9d2326f34ddaeb99bf94e36a9dc9bef187ca4151734fe40d4499c39be25ef162",
     "licences/lua.txt": "d1f51991ae78b089d96ed969246ddaa2b95fccda29a567b4235dfbd3335b81f3",
     "schema/flukt-group.schema.json": "780536434a76a7e712f5dcfd0d68d386b33a7465ba56c00cdc2a44d9e5b79b87",
     "schema/flukt-vehicle.schema.json": "0137e89be2c19508052082615d27a3fa7389f7d13b65d31645a723c675f72124",

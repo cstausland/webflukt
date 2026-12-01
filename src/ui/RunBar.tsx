@@ -1,7 +1,8 @@
 import type { CheckResult, Progress, RunResult } from "../engine/types";
 import { formatMs, formatNumber } from "./format";
 
-export type EngineState = "loading" | "ready" | "running" | "broken";
+/** "fetching": a run waits for the data files its configuration names. */
+export type EngineState = "loading" | "ready" | "fetching" | "running" | "broken";
 
 interface Props {
   engine: EngineState;
@@ -38,6 +39,7 @@ export function RunBar({ engine, engineError, progress, result, check, onRun, on
   let status: { text: string; tone: "ok" | "bad" | "plain" };
   if (engine === "loading") status = { text: "Loading Flukt…", tone: "plain" };
   else if (engine === "broken") status = { text: `Flukt could not start: ${engineError}`, tone: "bad" };
+  else if (engine === "fetching") status = { text: "Fetching the data files the configuration names…", tone: "plain" };
   else if (engine === "running") {
     status = {
       text: progress ? `Running: ${formatNumber(progress.time)} s${progress.phase ? `, phase ${progress.phase}` : ""}` : "Running…",

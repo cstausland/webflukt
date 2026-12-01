@@ -31,8 +31,8 @@
     },
     {
       "folder": "nrlmsise00",
-      "name": "NRLMSISE-00 (Picone, Hedin and Drob, Naval Research Laboratory), MSISE-00 01-FEB-02",
-      "version": "",
+      "name": "NRLMSISE-00 (Picone, Hedin and Drob, Naval Research Laboratory)",
+      "version": "MSISE-00 01-FEB-02",
       "source": "https://spdf.gsfc.nasa.gov/pub/models/old_nonpublic/old_models_from_nssdc/atmospheric/msis/nrlmsise00/ (`nrlmsise00_sub.for`, `nrlmsise00_driver.for`, `nrlmsise00_output.txt`)",
       "licence": "Public domain (a work of the US Government)",
       "file": null

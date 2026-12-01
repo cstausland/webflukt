@@ -10,6 +10,8 @@ import {
   baseName, cleanPath, gather, guessMain, isJson, jsonKind, sameFiles, schemaReference, textFiles,
   type FileEntry, type Files, type Gathered,
 } from "../project/files";
+import { fetchDataFile, withData } from "../project/datafetch";
+import { dataNeeds } from "../project/datafiles";
 import { chosenFiles, droppedFiles, readPicked, type Picked, type PickedFiles } from "../project/picked";
 import {
   exampleId, exampleOf, freeName, infoOf, newProjectId, safeFileName, type ProjectInfo, type ProjectView,
@@ -20,6 +22,7 @@ import { openStore, type ProjectStore } from "../project/store";
 import { isZip, unzipFiles, zipProject } from "../project/zip";
 import { ChartsPanel, earlierRunsShown } from "./ChartsPanel";
 import type { ChartSpec, DrawnRun } from "./ChartView";
+import { DataFilesBar, type DataState } from "./DataFilesBar";
 import { Editor, type Problem } from "./Editor";
 import { EventLog } from "./EventLog";
 import { FileTabs } from "./FileTabs";
@@ -205,7 +208,7 @@ export function App() {
   const current = useCallback(
     (): Project | null =>
       project && typeof project.files[project.main] === "string"
-        ? { main: project.main, files: textFiles(project.files) }
+        ? { main: project.main, files: project.files }
         : null,
     [project],
   );
@@ -229,6 +232,33 @@ export function App() {
     setVocabulary(partIndex([...(builtins ?? []), ...(variables ?? [])]));
   }, [builtins, variables]);
 
+  // Flukt's data files that the project names but lacks (design note, section 6). The hosted
+  // ones are fetched as soon as a configuration names them, and given to Flukt with the files.
+  const needs = useMemo(() => (project ? dataNeeds(project.files) : []), [project]);
+  const [dataStates, setDataStates] = useState<Record<string, DataState>>({});
+  const dataStarted = useRef(new Set<string>());
+  const dataFailed = useRef(new Set<string>());
+  useEffect(() => {
+    for (const { file } of needs) {
+      const copy = file.hosted;
+      if (!copy || dataStarted.current.has(file.name)) continue;
+      dataStarted.current.add(file.name);
+      let reported = 0;
+      fetchDataFile(file, (received, total) => {
+        // A hundred steps are enough to show.
+        if (received < total && received - reported < total / 100) return;
+        reported = received;
+        setDataStates((s) => ({ ...s, [file.name]: { state: "loading", received, total } }));
+      }).then(
+        () => setDataStates((s) => ({ ...s, [file.name]: { state: "ready" } })),
+        (e: unknown) => {
+          dataFailed.current.add(file.name);
+          setDataStates((s) => ({ ...s, [file.name]: { state: "failed", error: errorMessage(e) } }));
+        },
+      );
+    }
+  }, [needs]);
+
   // Checking while typing: the worker sets the configuration up shortly after typing stops.
   const latestCheck = useRef(0);
   useEffect(() => {
@@ -236,14 +266,16 @@ export function App() {
     if (!engine || !p) return;
     const ticket = ++latestCheck.current;
     const timer = setTimeout(() => {
-      void engine.check(p).then((c) => {
-        if (ticket !== latestCheck.current) return;
-        setCheck(c);
-        if (c.ok) setVariables(c.variables);
-      });
+      void withData(p, needs, dataFailed.current)
+        .then((full) => engine.check(full))
+        .then((c) => {
+          if (ticket !== latestCheck.current) return;
+          setCheck(c);
+          if (c.ok) setVariables(c.variables);
+        });
     }, checkDelayMs);
     return () => clearTimeout(timer);
-  }, [engine, current]);
+  }, [engine, current, needs]);
 
   // What the app's recorder records: every output on a chart, and time.
   const record = useMemo(() => {
@@ -255,50 +287,65 @@ export function App() {
   const latest = history[history.length - 1];
 
   // What callbacks of events, timers and the engine need, as of the last render.
-  const now = useRef({ engine, current, text, record, handle, project, original, charts, units, shown, projects });
+  const now = useRef({ engine, current, text, record, handle, project, original, charts, units, shown, projects, needs });
   useEffect(() => {
-    now.current = { engine, current, text, record, handle, project, original, charts, units, shown, projects };
+    now.current = { engine, current, text, record, handle, project, original, charts, units, shown, projects, needs };
   });
 
-  /** Starts a run, recording `recordNow` if given (else the charts' outputs as last rendered). */
+  /** Whether a run waits for its data files to come. */
+  const [fetching, setFetching] = useState(false);
+  const waiting = useRef(false);
+
+  /** Starts a run, recording `recordNow` if given (else the charts' outputs as last rendered),
+   *  once the hosted data files it needs have come. */
   const startRun = useCallback(function launch(recordNow?: string[]) {
-    const { engine, current, text, record, handle } = now.current;
-    const p = current();
-    if (!engine || !p || handle) return;
+    const { engine, current, record, handle, needs } = now.current;
+    const project = current();
+    if (!engine || !project || handle || waiting.current) return;
     const started = generation.current;
-    const config = parseConfiguration(text);
-    const liveRun = new LiveRun(config ? freeRecorderName(config) : null);
-    setProgress(null);
-    setLive(liveRun.snapshot());
-    setKept(null);
-    const h = engine.run({ project: p, record: recordNow ?? record }, (prog) => {
-      if (started !== generation.current) return;
-      liveRun.append(prog.rows);
-      setLive(liveRun.snapshot());
-      setProgress(prog);
+    waiting.current = true;
+    setFetching(true);
+    void withData(project, needs, dataFailed.current).then((p) => {
+      waiting.current = false;
+      setFetching(false);
+      if (started === generation.current) go(engine, p, recordNow ?? record);
     });
-    now.current.handle = h;
-    setHandle(h);
-    void h.result.then((r) => {
-      now.current.handle = null;
-      setHandle(null);
-      setLive(null);
+
+    function go(engine: Engine, p: Project, record: string[]) {
+      const config = parseConfiguration(now.current.text);
+      const liveRun = new LiveRun(config ? freeRecorderName(config) : null);
       setProgress(null);
-      if (started !== generation.current) return;
-      setResult(r);
-      setCheck(null);
-      if (r.status !== "invalid") {
-        const number = ++runCount.current;
-        setHistory((list) => withRun(list, { number, result: r, pinned: false }));
-        setKept(number);
-        if (r.variables.length > 0) setVariables(r.variables);
-      }
-      // Outputs ticked during the run, which it did not record.
-      if (runAgain.current) {
-        runAgain.current = false;
-        launch();
-      }
-    });
+      setLive(liveRun.snapshot());
+      setKept(null);
+      const h = engine.run({ project: p, record }, (prog) => {
+        if (started !== generation.current) return;
+        liveRun.append(prog.rows);
+        setLive(liveRun.snapshot());
+        setProgress(prog);
+      });
+      now.current.handle = h;
+      setHandle(h);
+      void h.result.then((r) => {
+        now.current.handle = null;
+        setHandle(null);
+        setLive(null);
+        setProgress(null);
+        if (started !== generation.current) return;
+        setResult(r);
+        setCheck(null);
+        if (r.status !== "invalid") {
+          const number = ++runCount.current;
+          setHistory((list) => withRun(list, { number, result: r, pinned: false }));
+          setKept(number);
+          if (r.variables.length > 0) setVariables(r.variables);
+        }
+        // Outputs ticked during the run, which it did not record.
+        if (runAgain.current) {
+          runAgain.current = false;
+          launch();
+        }
+      });
+    }
   }, []);
   const runAgain = useRef(false);
 
@@ -854,7 +901,8 @@ export function App() {
     return found && range ? { message: found.message, range } : null;
   }, [check, result, text]);
 
-  const state: EngineState = engineError && !engine ? "broken" : !engine ? "loading" : handle ? "running" : "ready";
+  const state: EngineState =
+    engineError && !engine ? "broken" : !engine ? "loading" : handle ? "running" : fetching ? "fetching" : "ready";
   const chartName = `Chart ${Math.max(1, charts.findIndex((c) => c.id === chosenChart?.id) + 1)}`;
   const shownRun = latest?.result ?? null;
 
@@ -954,9 +1002,8 @@ export function App() {
                 </p>
               ) : (
                 <p>
-                  {shown} is not a text file ({(shownContent?.length ?? 0).toLocaleString("en-GB")} bytes). It is kept
-                  with the project and saved in its zip file, but Flukt in the browser reads only text files, so
-                  Flukt does not see it.
+                  {shown} is not a text file ({(shownContent?.length ?? 0).toLocaleString("en-GB")} bytes), so it is
+                  not shown here. Flukt reads it as it is.
                 </p>
               )}
             </div>
@@ -1025,6 +1072,7 @@ export function App() {
           onRun={() => startRun()}
           onStop={() => handle?.stop()}
         />
+        <DataFilesBar needs={needs} states={dataStates} />
         <EventLog result={result} />
       </footer>
       {shareLink !== null && <ShareDialog link={shareLink} onClose={() => setShareLink(null)} />}

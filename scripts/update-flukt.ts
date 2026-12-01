@@ -121,12 +121,12 @@ function writeLicences(): void {
   const components = thirdPartyInBuild.map((folder) => {
     const row = table.split("\n").find((line) => line.startsWith(`| \`${folder}\` |`));
     if (!row) fail(`third_party/README.md has no row for ${folder}`);
+    // Folder, library, version, source, licence, left out.
     const cells = row.split(" | ").map((c) => c.replace(/^\|\s*|\s*\|$/g, "").trim());
-    // Folder, library, version, source, licence, left out. A row of Flukt 0.1.0 (nrlmsise00)
-    // lacks the version, which its library cell gives instead.
-    if (cells.length === 5) cells.splice(2, 0, "");
-    const [, name, version = "", source, licence] = cells;
-    if (cells.length !== 6 || !name || !source || !licence) fail(`third_party/README.md's row for ${folder} is not complete`);
+    const [, name, version, source, licence] = cells;
+    if (cells.length !== 6 || !name || !version || !source || !licence) {
+      fail(`third_party/README.md's row for ${folder} is not complete`);
+    }
     const text = readdirSync(join(flukt, "third_party", folder)).find((f) => /^licen[cs]e/i.test(f));
     if (text) cpSync(join(flukt, "third_party", folder, text), join(out, `${folder}.txt`));
     return { folder, name, version, source, licence, file: text ? `${folder}.txt` : null };

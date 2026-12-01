@@ -86,23 +86,23 @@ interface EmbindModule {
   gitRevision(): string;
   hasErfa(): boolean;
   hasLua(): boolean;
-  readVehicle(_0: EmbindString, _1: { files?: Record<string, string>; baseDir?: string; functions?: Record<string, (inputs: number[]) => number>; controllers?: Record<string, (context: ControllerContext) => number | void> } | undefined): string;
-  checkVehicle(_0: EmbindString, _1: { files: Record<string, string>; baseDir?: string; run?: boolean; functions?: Record<string, (inputs: number[]) => number>; controllers?: Record<string, (context: ControllerContext) => number | void> }): string;
+  readVehicle(_0: EmbindString, _1: { files?: Record<string, string | Uint8Array>; baseDir?: string; functions?: Record<string, (inputs: number[]) => number>; controllers?: Record<string, (context: ControllerContext) => number | void> } | undefined): string;
+  checkVehicle(_0: EmbindString, _1: { files: Record<string, string | Uint8Array>; baseDir?: string; run?: boolean; functions?: Record<string, (inputs: number[]) => number>; controllers?: Record<string, (context: ControllerContext) => number | void> }): string;
   reference(): { variables: { name: string; shape: "scalar" | "vector" | "quaternion" | "matrix"; origin: "computed" | "defined" | "stored"; unit: string; description: string }[]; models: Record<string, unknown>[]; controllers: Record<string, unknown>[]; methods: string[] };
   schema(_0: "configuration" | "vehicle" | "group"): Record<string, unknown>;
   ControllerContext: {};
   Simulation: {};
   Group: {
-    fromText(_0: EmbindString, _1: { files?: Record<string, string>; baseDir?: string; functions?: Record<string, (inputs: number[]) => number>; controllers?: Record<string, (context: ControllerContext) => number | void> } | undefined): Group;
+    fromText(_0: EmbindString, _1: { files?: Record<string, string | Uint8Array>; baseDir?: string; functions?: Record<string, (inputs: number[]) => number>; controllers?: Record<string, (context: ControllerContext) => number | void> } | undefined): Group;
     fromText(_0: EmbindString): Group;
-    fromObject(_0: object, _1: { files?: Record<string, string>; baseDir?: string; functions?: Record<string, (inputs: number[]) => number>; controllers?: Record<string, (context: ControllerContext) => number | void> } | undefined): Group;
+    fromObject(_0: object, _1: { files?: Record<string, string | Uint8Array>; baseDir?: string; functions?: Record<string, (inputs: number[]) => number>; controllers?: Record<string, (context: ControllerContext) => number | void> } | undefined): Group;
     fromObject(_0: object): Group;
-    restore(_0: EmbindString, _1: EmbindString, _2: { files?: Record<string, string>; baseDir?: string; functions?: Record<string, (inputs: number[]) => number>; controllers?: Record<string, (context: ControllerContext) => number | void> } | undefined): Group;
+    restore(_0: EmbindString, _1: EmbindString, _2: { files?: Record<string, string | Uint8Array>; baseDir?: string; functions?: Record<string, (inputs: number[]) => number>; controllers?: Record<string, (context: ControllerContext) => number | void> } | undefined): Group;
   };
   Model: {
-    fromText(_0: EmbindString, _1: { files?: Record<string, string>; baseDir?: string; functions?: Record<string, (inputs: number[]) => number>; controllers?: Record<string, (context: ControllerContext) => number | void> } | undefined): Model;
+    fromText(_0: EmbindString, _1: { files?: Record<string, string | Uint8Array>; baseDir?: string; functions?: Record<string, (inputs: number[]) => number>; controllers?: Record<string, (context: ControllerContext) => number | void> } | undefined): Model;
     fromText(_0: EmbindString): Model;
-    fromObject(_0: object, _1: { files?: Record<string, string>; baseDir?: string; functions?: Record<string, (inputs: number[]) => number>; controllers?: Record<string, (context: ControllerContext) => number | void> } | undefined): Model;
+    fromObject(_0: object, _1: { files?: Record<string, string | Uint8Array>; baseDir?: string; functions?: Record<string, (inputs: number[]) => number>; controllers?: Record<string, (context: ControllerContext) => number | void> } | undefined): Model;
     fromObject(_0: object): Model;
   };
 }

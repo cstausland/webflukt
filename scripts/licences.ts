@@ -1,6 +1,7 @@
 // The licences page, licences.html: WebFlukt's own licence, Flukt's and those of the code and
-// data from others in Flukt (vendor/flukt/licences/, from scripts/update-flukt.ts), and those of
-// the packages the app is built from (node_modules). vite.config.ts makes the page.
+// data from others in Flukt (vendor/flukt/licences/, from scripts/update-flukt.ts), the terms of
+// the data files the site hosts (src/project/datafiles.json, from scripts/update-data.ts), and the
+// licences of the packages the app is built from (node_modules). vite.config.ts makes the page.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -21,6 +22,8 @@ export interface Licences {
   flukt: Licence;
   /** The code and data from others in Flukt. */
   inFlukt: Licence[];
+  /** The data files the site hosts. */
+  data: Licence[];
   /** The packages from npm in the app, by name. */
   packages: Licence[];
 }
@@ -104,7 +107,17 @@ export function collectLicences(root: string): Licences {
     })
     .sort((a, b) => a.name.localeCompare(b.name));
 
+  const catalogue = readJson<{
+    files: { name: string; description: string; url: string; hosted: { publisher: string; terms: string; copied: string } | null }[];
+  }>(join(root, "src", "project", "datafiles.json"));
+  const data = catalogue.files.flatMap((f): Licence[] =>
+    f.hosted
+      ? [{ name: f.name, version: `copied ${f.hosted.copied}`, licence: `${f.description}. ${f.hosted.publisher}`, source: f.url, text: f.hosted.terms }]
+      : [],
+  );
+
   return {
+    data,
     webflukt: {
       name: "WebFlukt",
       version: own.version,
@@ -188,6 +201,9 @@ ${entry(l.webflukt)}
 ${entry(l.flukt)}
 <p>Flukt in WebFlukt holds this code and data from others:</p>
 ${l.inFlukt.map(entry).join("\n")}
+<h2>Data files</h2>
+<p>The site hosts copies of these data files for Flukt. The app fetches one only when a configuration names it.</p>
+${l.data.map(entry).join("\n")}
 <h2>Packages</h2>
 <p>The app is built from these packages, and those they need.</p>
 ${l.packages.map(entry).join("\n")}

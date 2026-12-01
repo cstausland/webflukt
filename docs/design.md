@@ -1,6 +1,6 @@
 # WebFlukt, Flukt in the browser: design
 
-Status: questions 1, 2, 4, 5, 6 and 11 decided on 27 and 28 November 2026. Parts 1, 2 and 3a of the plan (section 13) are built, with Flukt's additions of section 7, items 1 to 5. Sections 12 and 13 hold the open questions and the plan.
+Status: questions 1, 2, 4, 5, 6 and 11 decided on 27 and 28 November 2026, question 8 on 30 November. Parts 1, 2 and 3 of the plan (section 13) are built, with Flukt's additions of section 7, items 1 to 5 and 7. Sections 12 and 13 hold the open questions and the plan.
 
 **WebFlukt** (a working name) is a web app for Flukt. The user edits a Flukt configuration, runs it in the browser with Flukt compiled to WebAssembly, picks the variables to look at and sees them plotted. Changing a number and running again takes well under a second for most examples, so the app is a place to try Flukt, to learn it and to explore a design.
 
@@ -85,18 +85,23 @@ The run's status and message, its duration and Flukt's statistics, the event log
 - **Zip files.** A project is saved as a zip file with its files in a folder named after it. Opening a zip file makes a project of its own from it.
 - **Folders.** A folder chosen with Open a folder, or dropped onto the page, becomes a project; so does a dropped zip file. Files dropped on their own join the open project. Hidden files and folders (`.git`) are left out, as is anything beyond 2000 files, 64 MB a file or 256 MB in all.
 - **Which file runs.** For files from elsewhere the app guesses: a configuration (a JSON file with `"format_version"` and no `"kind"`) that no other one includes, the one nearest the top, then the first by name. It guesses each of Flukt's examples right.
-- **Share links.** A small project is compressed into the part of the address after `#` (`#project=`), which the browser never sends to the server. The link holds the text files, the charts and the units, up to 64,000 characters; every example fits. Larger projects, and those with files that are not text, are shared as zip files. A link opened makes a project of the reader's own. The address then drops the link, so that a reload does not open it again, and the same link opened again opens the project it made.
-- Files that are not text are kept with a project and saved in its zip file, but Flukt in the browser reads only text files (simplification 3).
+- **Share links.** A small project is compressed into the part of the address after `#` (`#project=`), which the browser never sends to the server. The link holds the text files, the charts and the units, up to 64,000 characters; every example fits. Larger projects, and those with files that are not text, are shared as zip files. A link opened makes a project of the reader's own. The address then drops the link, so that a reload does not open it again, and the same link opened again opens the project it made. `share-links.md` describes the format (version 1), so that other programs can make such links too.
+- Files that are not text are kept with a project as bytes, saved in its zip file and given to Flukt as they are.
 
 ## 6. Large data files
 
-Some configurations name public data files that Flukt does not ship: JPL's ephemerides (`de440s.bsp`, 32 MB), the IERS's Earth orientation file and CelesTrak's space weather file. For the program, `flukt download` fetches them.
+Some configurations name public data files that Flukt does not ship: JPL's ephemerides (`de440s.bsp`, 32 MB) and orientation of the Moon, the IERS's Earth orientation files, the ocean tides of FES2004 and CelesTrak's space weather file. For the program, `flukt download` fetches them, and a configuration names each by its file name, such as `"ephemerides": "de440s.bsp"`. Natively, Flukt looks for such a file next to the configuration, then in the data folder that `FLUKT_DATA` names.
 
-- A page can read files from another site only if that site allows it (CORS), which these sites cannot be counted on to do. WebFlukt therefore hosts copies under `data/`. A copy is fetched the first time a configuration names it and kept in the browser's cache after that.
-- Extracts replace files that are large: DE440 for 2000 to 2050 would be roughly 5 MB instead of 32. Flukt reads such extracts already; its tests use them.
-- The copies are taken when a version of the app is made, not refreshed daily, and the app shows each file's date. Earth orientation predictions and space weather age, so a release every few months refreshes them.
-- Users can add their own data files to a project like any other file.
-- Each source's terms are checked before its files are hosted (question 8).
+- **Which files are hosted** (question 8, decided on 30 November 2026), after reading each publisher's terms:
+  - JPL's `de440s.bsp` and `moon_pa_de440_200625.bpc`, **unmodified**. NAIF allows copies of the kernels it distributes as long as they are not modified; an extract (DE440 for 2000 to 2050 would be about 5 MB) would have to be renamed and carry the modifier's name, so configurations would no longer run unchanged in native Flukt.
+  - The IERS's `finals2000A.all`, made by the US Naval Observatory. No terms of use are published for it; as a work of the US Government it is very likely in the public domain, and others, such as Astropy, redistribute it.
+  - Not hosted: CelesTrak's `SW-All.csv` (no licence; CelesTrak asks users not to download it often; it compiles data from GFZ, SILSO, NRCan and NOAA under their own terms, some for non-commercial use only), FES2004 and EOP 20 C04 (terms unclear), and `de440.bsp` (114 MB).
+- **How a file comes.** The app looks through a project's JSON files for strings that are the names of Flukt's data files. Each that the project lacks is given to Flukt where Flukt looks for it first, next to the file that names it. A hosted copy is fetched from this site the first time a configuration names it, checked against its SHA-256, and kept in the browser's cache after that; a run waits for it. Under the run bar, the app lists the data files the configuration names: each hosted copy with its date and how far it has come, and for the others, where to get them. The user drops such a file onto the page, and it joins the project.
+- A page can read files from another site only if that site allows it (CORS). NAIF and the IERS do not; CelesTrak does, but the app makes no request to another site.
+- **Refreshing.** `npm run update-data -- ../FRIBS2` fetches the hosted files with Flukt's own `flukt download`, which checks that they can be read, copies them into `public/data/`, and writes the catalogue `src/project/datafiles.json` from `flukt download`'s list, with each copy's size, SHA-256 and date. The IERS file's predictions age, so it is refreshed for each release (`npm run update-data -- ../FRIBS2 eop`); JPL's files do not change.
+- The licences page lists the hosted files with their publishers and terms.
+- Hosted files are not part of a project: they are not saved in its zip file or share link. The same configuration runs natively after `flukt download de440s moon eop`.
+- Users can add their own data files to a project like any other file, text or not.
 
 ## 7. What Flukt needs
 
@@ -109,7 +114,7 @@ Additions to Flukt's JavaScript module, made in Flukt and tested under Node.js l
 5. **The rows recorded since a given row**, for plotting during a run without copying the whole recording after each slice.
 6. **One run of a Monte Carlo study by its number** (later). Each run's random numbers follow from its number, so several workers can share a study and give exactly what `flukt monte-carlo` gives. Workers avoid a threaded WebAssembly build, which needs response headers (COOP and COEP) that GitHub Pages cannot send.
 
-7. **Files given as bytes** as well as text, for data files that are not text, such as JPL's ephemerides (`.bsp`). Part 3b needs it.
+7. **Files given as bytes** as well as text, for data files that are not text, such as JPL's ephemerides (`.bsp`). Done in Flukt c89071e for part 3b: embind already passed a `Uint8Array` through unchanged, and the types, the docs and a check now say so.
 
 Part 1 needs only item 1; the others come with the parts that use them (section 13).
 
@@ -203,7 +208,7 @@ While the repository is private, it shares GitHub Actions' free minutes with Flu
 - The address is `https://cstausland.github.io/webflukt/`. A domain of its own can come later, perhaps with Flukt's documentation site.
 - Pages serves `.wasm` files with the right type, so the browser compiles the module while it downloads.
 - Pages tells browsers to keep files for 10 minutes. Vite gives the app's files names that change with their content, and Flukt's files sit under a folder named after Flukt's version and revision, so a new release never mixes with an old one in a browser's cache.
-- A site may hold 1 GB, and a single file in Git must be smaller than 100 MB. The data extracts of section 6 stay far below both.
+- A site may hold 1 GB, and a single file in Git must be smaller than 100 MB. The hosted data files of section 6, about 50 MB, stay far below both.
 - Going back to an earlier version means running the workflow on that version's tag.
 
 ## 11. Out of scope
@@ -223,7 +228,7 @@ While the repository is private, it shares GitHub Actions' free minutes with Flu
 5. **Flukt's files kept in the repository** (section 8), rather than fetched from Flukt's releases. Decided on 28 November 2026, while Flukt is private; to be looked at again when Flukt publishes releases.
 6. **Desktop first** (section 1). Decided on 28 November 2026.
 7. **The trial at the real address:** an unannounced preview on Pages (section 9.5) rather than a private staging site. *Recommended.*
-8. **Data files.** Hosted extracts, refreshed with each release (section 6), once each source is known to allow copies. *Recommended.*
+8. **Data files.** Decided on 30 November 2026: JPL's ephemerides and Moon orientation hosted unmodified, the IERS's `finals2000A.all` hosted and refreshed with each release; CelesTrak's space weather, FES2004 and EOP 20 C04 not hosted, so the user adds them (section 6).
 9. **Monte Carlo** in a pool of workers, one run at a time per worker (section 7, item 6), not a threaded build. *Recommended.*
 10. **Rigg in WebFlukt.** To be decided later, once Rigg's core exists.
 11. **Licence.** Decided on 28 November 2026: MIT, like Flukt and Rigg.
@@ -249,7 +254,7 @@ Flukt needs items 2 to 5 of section 7.
 
 **Part 3: projects.** Split in two on 30 November 2026.
 - 3a (built): several files per project, kept in the browser; zip files in and out, folders dropped onto the page, share links; the licences page.
-- 3b: the hosted data files (section 6, question 8). Flukt needs item 7 of section 7.
+- 3b (built): the hosted data files (section 6, question 8), with Flukt's item 7 of section 7.
 
 **Part 4: going public.** With Flukt and Rigg:
 - the checks of section 9.4;
@@ -259,6 +264,7 @@ Flukt needs items 2 to 5 of section 7.
 
 **Later:**
 - groups, with a series per member;
+- possibly, a helper in Flukt's Python package that makes a WebFlukt share link from a configuration and the files it reads (`share-links.md`). Not planned; Flukt is not to change for it now.
 - Monte Carlo across workers (section 7, item 6);
 - a view of linear models and their modes;
 - a ground track or 3D view;

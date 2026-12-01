@@ -53,6 +53,7 @@ function baseDir(project: Project): string {
 function mainText(project: Project): string {
   const text = project.files[project.main];
   if (text === undefined) throw new Error(`the project has no file ${project.main}`);
+  if (typeof text !== "string") throw new Error(`${project.main} is not a text file`);
   return text;
 }
 
