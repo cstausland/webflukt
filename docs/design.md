@@ -57,12 +57,15 @@ A narrow screen, such as a phone's, shows one panel at a time, picked with tabs:
 - Variable names inside strings, such as `"geo.altitude"` in a recorder, a condition or an expression, are not in the schemas. The editor completes them from Flukt's reference and the configuration's own variables, and shows their unit and description on hover.
 - **Checking while typing.** Shortly after typing stops, the worker sets the model up without running it. Flukt's errors name the place in the configuration, and the editor marks it there.
 - Ctrl+Enter runs.
+- **The keyboard.** Tab indents in Monaco, which would catch a keyboard user in the editor. So when the editor gains the focus from the keyboard, rather than from a press on it, Tab (or Shift+Tab) moves on until another key is pressed, and a note in its corner says so. After that, Escape, then Tab, leaves it, as in CodeMirror. Monaco's own Ctrl+M works too.
+- In dark mode, comments are #6a9955, the colour VS Code gives them, rather than Monaco's #608b4e, whose contrast of 4.2 to 1 is below the 4.5 that WCAG asks.
 
 ### 4.2 Outputs
 
 - **The name.** The panel lists what a run gives, for plotting. It is called Outputs, as in Flukt's reference and `flukt fmu`, to keep it apart from two inputs: the configuration's `"variables"` section, which is edited in the editor, and parameters, the values a configuration sets.
 - A recording holds only what a recorder records. The panel therefore lists every variable of the model, as soon as it is set up, grouped by prefix (`geo`, `aero`, `state` and so on), with unit, description and a filter.
 - At run time the app adds a recorder of its own with the ticked variables, and ticking one that was not recorded runs again. The user's text is not changed. A button copies that recorder into the configuration, for those who want to keep it.
+- Flukt's model also lists outputs that a configuration cannot record, such as a latitude over a flat Earth or a rate that nothing computes. Ticking one does not stop the configuration from running: the run leaves it out, and the chart says that it cannot be recorded and gives Flukt's reason. Copying the recorder leaves it out too (simplification 4).
 - The configuration's own recorders are listed too, and their columns plot like any other.
 - Vectors and quaternions show as their parts (`state.velocity.x`).
 

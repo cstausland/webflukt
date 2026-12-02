@@ -47,3 +47,13 @@ The step counts differ slightly, for example 486 steps in the browser and 491 na
 **What would remove it.** Flukt's module accepting files as bytes (`Uint8Array`) beside text, and the app giving it every file.
 
 **Status.** Removed on 30 November 2026, in part 3b: Flukt c89071e takes files as bytes (`Uint8Array`), and the app gives Flukt every file of a project, text or not.
+
+## 4. The Outputs panel lists outputs that the configuration cannot record
+
+**What.** Section 4.2 says the panel lists what a run gives. It lists every variable of Flukt's model (`variableInfo()`), and some of those cannot be recorded in the configuration at hand: a latitude over a flat Earth, east over a round one, a rate that nothing computes, or an engine's values in a phase after it was dropped. Ticking one runs again; the run leaves it out, and the chart says that it cannot be recorded and gives Flukt's reason.
+
+**How large.** In the examples, 14 to 43 of the 109 to 375 outputs listed, about one in four. Each costs one tick and one run to find out.
+
+**Why.** Only Flukt knows what each phase can compute, and it says so when the model is made. Trying each output in turn whenever the configuration is checked would take seconds for the F-16.
+
+**What would remove it.** Flukt's `variableInfo()` saying which outputs every phase can record, or listing only those. That is a change in Flukt.
