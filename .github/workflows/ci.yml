@@ -1,9 +1,8 @@
 # Checks, unit tests, the build and the browser tests (design note, section 9.6).
 #
-# While the repository is private it shares GitHub Actions' free minutes with Flukt and Rigg, so
-# a push runs the browser tests in Chromium only, on Linux; all three browsers run when started by
-# hand (Actions > CI > Run workflow, browsers: all), once per part. Pushes that change only
-# documents run nothing.
+# The repository is public, so its runs on GitHub's standard runners cost no minutes. Every push
+# runs the browser tests in Chromium, Firefox and WebKit, each in a job of its own, side by side
+# with the checks and the unit tests. Pushes that change only documents run nothing.
 
 name: CI
 
@@ -14,12 +13,6 @@ on:
   pull_request:
     paths-ignore: ["**.md", "docs/**", "LICENSE", ".gitignore", ".gitattributes"]
   workflow_dispatch:
-    inputs:
-      browsers:
-        description: "Browser tests in Chromium only, or in Chromium, Firefox and WebKit"
-        type: choice
-        default: all
-        options: [chromium, all]
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -29,12 +22,10 @@ permissions:
   contents: read
 
 jobs:
-  test:
-    name: Check, test and build
+  check:
+    name: Check, unit tests and build
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      ALL_BROWSERS: ${{ github.event_name == 'workflow_dispatch' && inputs.browsers == 'all' }}
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -48,24 +39,33 @@ jobs:
         run: npm test
       - name: Build
         run: npm run build
-      - name: Install the browsers
-        run: |
-          if [ "$ALL_BROWSERS" = true ]; then
-            npx playwright install --with-deps chromium firefox webkit
-          else
-            npx playwright install --with-deps chromium
-          fi
+
+  browsers:
+    name: Browser tests in ${{ matrix.browser }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      # One browser's failure does not stop the others, so a run shows all that fail.
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - name: Build
+        run: npm run build
+      - name: Install the browser
+        run: npx playwright install --with-deps ${{ matrix.browser }}
       - name: Browser tests
-        run: |
-          if [ "$ALL_BROWSERS" = true ]; then
-            npx playwright test
-          else
-            npx playwright test --project=chromium
-          fi
+        run: npx playwright test --project=${{ matrix.browser }}
       - name: Keep the traces of failed browser tests
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: browser-test-results
+          name: browser-test-results-${{ matrix.browser }}
           path: test-results/
           retention-days: 7

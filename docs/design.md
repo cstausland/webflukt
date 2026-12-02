@@ -202,7 +202,7 @@ On the Free plan, GitHub Pages publishes only public repositories. On a paid pla
 
 ### 9.6 Automated builds
 
-While the repository is private, it shares GitHub Actions' free minutes with Flukt and Rigg, and those minutes have already run out twice. So the tests run on this computer first. A push runs only `npm run check`, the unit tests and the browser tests in Chromium, on Linux. All three browsers run when started by hand, once per part. Pushes that change only documents run nothing. Once the repository is public, its runs on GitHub's standard runners cost no minutes.
+The repository is public, so its runs on GitHub's standard runners cost no minutes. Every push runs `npm run check`, the unit tests and the build in one job, and the browser tests in Chromium, Firefox and WebKit in a job each, side by side, on Linux. Pushes that change only documents run nothing. The tests still run on this computer first. While the repository was private, it shared GitHub Actions' free minutes with Flukt and Rigg, so a push then ran the browser tests in Chromium only.
 
 ## 10. Publishing on GitHub Pages
 
