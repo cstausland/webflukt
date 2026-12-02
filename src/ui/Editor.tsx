@@ -23,6 +23,78 @@ interface Props {
   problem: Problem | null;
 }
 
+const leaveHint = "Tab moves on from here. After other keys, Tab indents: press Esc, then Tab, to leave.";
+const hintShownMs = 8000;
+
+/**
+ * The keyboard's way through the editor. Tab indents in Monaco, so a keyboard user who tabs into
+ * it would be caught there. So when the editor gains the focus from the keyboard, rather than
+ * from a press on it, Tab (or Shift+Tab) moves on until another key is pressed, and a note in
+ * its corner says so. After that, as in CodeMirror, Escape, then Tab, moves on. Monaco's own
+ * Ctrl+M works too. Pressed with a mouse, a pen or a finger, the editor behaves as before.
+ */
+function keyboardWayOut(e: monaco.editor.IStandaloneCodeEditor): monaco.IDisposable {
+  const hint = document.createElement("div");
+  hint.className = "editor-hint";
+  hint.setAttribute("role", "status");
+  hint.hidden = true;
+  const widget: monaco.editor.IOverlayWidget = {
+    getId: () => "webflukt.leave-hint",
+    getDomNode: () => hint,
+    getPosition: () => ({ preference: monaco.editor.OverlayWidgetPositionPreference.BOTTOM_RIGHT_CORNER }),
+  };
+  e.addOverlayWidget(widget);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const hide = () => {
+    clearTimeout(timer);
+    hint.hidden = true;
+    hint.textContent = "";
+  };
+  const tabMovesOn = (on: boolean) => {
+    if (e.getOption(monaco.editor.EditorOption.tabFocusMode) !== on) e.updateOptions({ tabFocusMode: on });
+  };
+
+  let pressed = false;
+  const container = e.getContainerDomNode();
+  const onPointer = () => {
+    pressed = true;
+  };
+  container.addEventListener("pointerdown", onPointer, { capture: true });
+  const focus = e.onDidFocusEditorText(() => {
+    if (!pressed) {
+      tabMovesOn(true);
+      hint.hidden = false;
+      hint.textContent = leaveHint;
+      clearTimeout(timer);
+      timer = setTimeout(hide, hintShownMs);
+    }
+    pressed = false;
+  });
+  const modifiers = [monaco.KeyCode.Shift, monaco.KeyCode.Ctrl, monaco.KeyCode.Alt, monaco.KeyCode.Meta];
+  const keys = e.onKeyDown((k) => {
+    if (k.keyCode === monaco.KeyCode.Escape) tabMovesOn(true);
+    else if (k.keyCode !== monaco.KeyCode.Tab && !modifiers.includes(k.keyCode) && !k.ctrlKey && !k.metaKey && !k.altKey) {
+      tabMovesOn(false);
+      hide();
+    }
+  });
+  const blur = e.onDidBlurEditorText(() => {
+    pressed = false;
+    tabMovesOn(false);
+    hide();
+  });
+  return {
+    dispose() {
+      hide();
+      container.removeEventListener("pointerdown", onPointer, { capture: true });
+      keys.dispose();
+      focus.dispose();
+      blur.dispose();
+      e.removeOverlayWidget(widget);
+    },
+  };
+}
+
 /**
  * Monaco on the project's files, one at a time. Each file keeps its own model, with its undo
  * history and where it was scrolled to, while the project is open. A new value from outside
@@ -56,8 +128,10 @@ export function Editor({ scope, path, value, onChange, onRun, problem }: Props) 
       const model = e.getModel();
       if (model) callbacks.current.onChange(callbacks.current.path, model.getValue());
     });
+    const leaving = keyboardWayOut(e);
     editor.current = e;
     return () => {
+      leaving.dispose();
       listener.dispose();
       e.dispose();
       editor.current = null;

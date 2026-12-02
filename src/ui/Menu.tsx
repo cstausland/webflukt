@@ -24,8 +24,8 @@ interface Props {
   testId?: string;
 }
 
-/** A button that opens a list of actions. It closes once one is chosen, on Escape, and on a
- *  click elsewhere. */
+/** A button that opens a list of actions. Tab or the arrow keys move through them. It closes
+ *  once one is chosen, on Escape, and on a click elsewhere. */
 export function Menu({ label, items, align = "right", title, name, footer, testId }: Props) {
   const menu = useRef<HTMLDetailsElement>(null);
 
@@ -34,18 +34,34 @@ export function Menu({ label, items, align = "right", title, name, footer, testI
       const m = menu.current;
       if (m?.open && !(e.target instanceof Node && m.contains(e.target))) m.open = false;
     };
-    const escape = (e: KeyboardEvent) => {
+    const keys = (e: KeyboardEvent) => {
       const m = menu.current;
-      if (e.key === "Escape" && m?.open) {
+      if (!m?.open) return;
+      if (e.key === "Escape") {
         m.open = false;
         m.querySelector("summary")?.focus();
+        return;
       }
+      // The arrow keys, Home and End move through the items, as in a menu; Tab does too.
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
+      if (!(document.activeElement instanceof Node && m.contains(document.activeElement))) return;
+      const items = [...m.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)')];
+      if (items.length === 0) return;
+      e.preventDefault();
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      const next =
+        e.key === "Home" ? 0
+        : e.key === "End" ? items.length - 1
+        : e.key === "ArrowDown" ? (at + 1) % items.length
+        : at <= 0 ? items.length - 1
+        : at - 1;
+      items[next]!.focus();
     };
     document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", escape);
+    document.addEventListener("keydown", keys);
     return () => {
       document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", escape);
+      document.removeEventListener("keydown", keys);
     };
   }, []);
 

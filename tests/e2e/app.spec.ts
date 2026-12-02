@@ -172,6 +172,42 @@ test("Ctrl+Enter in the editor runs; ticking an output the run did not record ru
   await expect(first.getByRole("button")).toHaveAttribute("aria-pressed", "true");
 });
 
+test("the keyboard moves past the editor and through the menus", async ({ page }) => {
+  await open(page);
+  const width = page.getByRole("separator", { name: "Width of the configuration" });
+  const editor = page.getByTestId("editor").locator(".monaco-editor");
+  // Tabbed into, the editor says how to leave it, and Tab moves on without changing the text.
+  await page.getByRole("button", { name: "Hide the Configuration panel" }).focus();
+  await page.keyboard.press("Tab");
+  await expect(editor).toHaveClass(/\bfocused\b/);
+  await expect(page.locator(".editor-hint")).toContainText("Esc, then Tab");
+  const before = await editorText(page).textContent();
+  await page.keyboard.press("Tab");
+  await expect(width).toBeFocused();
+  await expect(page.locator(".editor-hint")).toBeHidden();
+  // Once another key is pressed, Tab indents; Escape, then Tab, leaves.
+  await page.keyboard.press("Shift+Tab");
+  await expect(editor).toHaveClass(/\bfocused\b/);
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Tab");
+  await expect(editor).toHaveClass(/\bfocused\b/);
+  await expect(editorText(page)).not.toHaveText(before!);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Tab");
+  await expect(width).toBeFocused();
+  // The arrow keys move through a menu's items; Escape closes it.
+  const files = page.getByTestId("file-menu");
+  await files.locator("summary").focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowDown");
+  await expect(files.getByRole("menuitem").first()).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(files.getByRole("menuitem").last()).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(files.locator("summary")).toBeFocused();
+  await expect(files).not.toHaveAttribute("open");
+});
+
 test("another x axis and other units change the chart; a second chart plots on its own", async ({ page }) => {
   await open(page);
   await run(page);
