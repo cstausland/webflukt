@@ -394,6 +394,22 @@ test("the configuration and the outputs fold away to strips that bring them back
   await expect(region("Configuration")).toBeHidden();
 });
 
+test("in a window under 1200 px wide, a first visit starts with the outputs folded, and the chart has the room", async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 700 });
+  await open(page);
+  const outputs = page.getByRole("region", { name: "Outputs", exact: true });
+  await expect(outputs).toBeHidden();
+  await run(page);
+  expect((await chart(page).locator(".chart canvas").boundingBox())!.width).toBeGreaterThan(450);
+  // Brought back, it stays for the next visit.
+  await page.getByRole("button", { name: "Show the Outputs panel" }).click();
+  await expect(outputs).toBeVisible();
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(page.getByTestId("version")).toContainText("Flukt");
+  await expect(outputs).toBeVisible();
+});
+
 test("on a phone, one panel at a time: Run shows the charts, the status the events, and the ⋯ menu the licences", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 664 });
   await open(page);

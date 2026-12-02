@@ -53,6 +53,9 @@ const splitterWidth = 6;
 const railWidth = 28;
 const logMinHeight = 40;
 const workMinHeight = 260;
+/** Below this width, a first visit starts with the Outputs panel folded, so that the chart has
+ *  room beside the configuration: three columns in 900 to 1200 px leave it about 280 px. */
+const outputsFoldedBelow = 1200;
 /** How many unpinned runs the list of runs keeps. */
 const runsKept = 8;
 /** Files longer than this, in characters, are given to Flukt but not shown in the editor. */
@@ -179,7 +182,7 @@ export function App() {
   const [outputsWidth, setOutputsWidth] = useState(() => recalled.outputsWidth ?? 304);
   const [logHeight, setLogHeight] = useState(() => recalled.logHeight ?? Math.round(window.innerHeight * 0.2));
   const [editorFolded, setEditorFolded] = useState(recalled.editorFolded ?? false);
-  const [outputsFolded, setOutputsFolded] = useState(recalled.outputsFolded ?? false);
+  const [outputsFolded, setOutputsFolded] = useState(recalled.outputsFolded ?? window.innerWidth < outputsFoldedBelow);
   const [eventsOpen, setEventsOpen] = useState(recalled.eventsOpen ?? false);
   const [tab, setTab] = useState<Tab>("editor");
   useEffect(() => {

@@ -46,7 +46,7 @@ Everything runs on the visitor's computer. No server does more than hand out the
 └─────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-The panels can be resized. On a wide screen, the configuration and the outputs also fold away to narrow strips at their side, so that the charts have the room; a strip brings its panel back. The events under the run bar are one line until opened. Sizes, folds and the open events are kept for the next visit.
+The panels can be resized. On a wide screen, the configuration and the outputs also fold away to narrow strips at their side, so that the charts have the room; a strip brings its panel back. In a window under 1200 px wide, such as half of a 1920 px screen, 1080p at 200 % zoom or a tablet held sideways, three columns leave the chart about 280 px, so a first visit there starts with the outputs folded (decided on 2 December 2026). The events under the run bar are one line until opened. Sizes, folds and the open events are kept for the next visit.
 
 A narrow screen, such as a phone's, shows one panel at a time, picked with tabs: Configuration, Outputs, Charts and Events. The bars around the panel are kept small, so that it has most of the screen. The top bar is one row, with the licences and Flukt's version in its ⋯ menu. The run bar is one line, and its status opens the Events tab, which shows the whole message. Run shows the charts once the run is under way, unless the configuration cannot run. On a phone held sideways, the tabs share the top bar's row, and a chart's toolbar and series share one.
 
