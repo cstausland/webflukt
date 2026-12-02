@@ -1,6 +1,6 @@
 # WebFlukt, Flukt in the browser: design
 
-Status: questions 1, 2, 4, 5, 6 and 11 decided on 27 and 28 November 2026, question 8 on 30 November. Parts 1, 2 and 3 of the plan (section 13) are built, with Flukt's additions of section 7, items 1 to 5 and 7. Sections 12 and 13 hold the open questions and the plan.
+Status: questions 1, 2, 4, 5, 6 and 11 decided on 27 and 28 November 2026, question 8 on 30 November, questions 3 and 7 on 2 December. Parts 1, 2 and 3 of the plan (section 13) are built, with Flukt's additions of section 7, items 1 to 5 and 7. Sections 12 and 13 hold the open questions and the plan.
 
 **WebFlukt** (a working name) is a web app for Flukt. The user edits a Flukt configuration, runs it in the browser with Flukt compiled to WebAssembly, picks the variables to look at and sees them plotted. Changing a number and running again takes well under a second for most examples, so the app is a place to try Flukt, to learn it and to explore a design.
 
@@ -195,7 +195,7 @@ On this computer, with `npm run preview`:
 
 On the Free plan, GitHub Pages publishes only public repositories. On a paid plan, a site from a private repository is still public to anyone who has its address. A private trial on Pages itself is therefore not possible. There are two ways:
 
-- **An unannounced preview** (recommended). When Flukt, Rigg and WebFlukt go public, deploy WebFlukt to Pages with a "Preview" label and a `noindex` tag, which keeps search engines out. Test it at its real `https://` address on the computer and on phones. Run the browser tests against that address too, with `BASE_URL` set to `https://cstausland.github.io/webflukt/`. Fix what turns up, then remove the label and the tag and link to the site.
+- **An unannounced preview** (decided on 2 December 2026). Once WebFlukt's repository is public, deploy it to Pages with a "Preview" label and a `noindex` tag, which keeps search engines out (a build with `VITE_PREVIEW=true`, which the Pages workflow sets while the preview lasts). Test it at its real `https://` address on the computer and on phones. Run the browser tests against that address too, with `BASE_URL` set to `https://cstausland.github.io/webflukt/`. Fix what turns up, then remove the label and the tag (the repository variable `PREVIEW` set to `false`, and the workflow run again) and link to the site. WebFlukt does not wait for Rigg.
 - **A private staging site**, if a trial is wanted before anything is public, or with a few invited testers: Cloudflare Pages behind Cloudflare Access, which lets in only named email addresses (free for up to 50 people). It needs a Cloudflare account and is not needed otherwise.
 
 ### 9.6 Automated builds
@@ -204,7 +204,8 @@ While the repository is private, it shares GitHub Actions' free minutes with Flu
 
 ## 10. Publishing on GitHub Pages
 
-- A workflow builds the site, runs the tests and deploys it with GitHub's own Pages actions (`actions/upload-pages-artifact`, `actions/deploy-pages`). A version tag (`v0.1.0`) or a manual start runs it, and the repository's Pages source is set to "GitHub Actions". The workflow is added when the repository goes public.
+- **The workflow**, `.github/workflows/pages.yml`, builds the site, checks it, runs the unit tests and the browser tests in Chromium, and deploys it with GitHub's own Pages actions (`actions/upload-pages-artifact`, `actions/deploy-pages`). A version tag (`v0.1.0`, which must be the version in `package.json`) or a start by hand runs it; nothing else does, so it could be added before the repository went public. Before the first deployment, the repository's Pages source is set to "GitHub Actions", and its `github-pages` environment allows tags `v*` to deploy (by default it allows only the main branch).
+- **The preview switch.** A tag deploys a preview (section 9.5) unless the repository variable `PREVIEW` is `false`; a start by hand has a box for it. The workflow checks that the `noindex` tag is in a preview's page and in no other.
 - The address is `https://cstausland.github.io/webflukt/`. A domain of its own can come later, perhaps with Flukt's documentation site.
 - Pages serves `.wasm` files with the right type, so the browser compiles the module while it downloads.
 - Pages tells browsers to keep files for 10 minutes. Vite gives the app's files names that change with their content, and Flukt's files sit under a folder named after Flukt's version and revision, so a new release never mixes with an old one in a browser's cache.
@@ -223,11 +224,11 @@ While the repository is private, it shares GitHub Actions' free minutes with Flu
 
 1. **Name.** Decided on 27 November 2026: **WebFlukt**, as a working name. The repository, the folder and the package are `webflukt`.
 2. **Repository.** Decided on 27 November 2026: a private repository of its own, `cstausland/webflukt`, made public at about the same time as Flukt and Rigg.
-3. **Hosting.** GitHub Pages from the public repository, deployed by a workflow on version tags (section 10). *Recommended.*
+3. **Hosting.** Decided on 2 December 2026: GitHub Pages from the public repository, deployed by a workflow on version tags (section 10).
 4. **Tools.** Decided on 28 November 2026: TypeScript, Vite, React, Monaco and uPlot (section 3). Svelte and CodeMirror would be lighter, but with less ready support for JSON Schema in the editor.
 5. **Flukt's files kept in the repository** (section 8), rather than fetched from Flukt's releases. Decided on 28 November 2026, while Flukt is private; to be looked at again when Flukt publishes releases.
 6. **Desktop first** (section 1). Decided on 28 November 2026.
-7. **The trial at the real address:** an unannounced preview on Pages (section 9.5) rather than a private staging site. *Recommended.*
+7. **The trial at the real address.** Decided on 2 December 2026: an unannounced preview on Pages (section 9.5) rather than a private staging site.
 8. **Data files.** Decided on 30 November 2026: JPL's ephemerides and Moon orientation hosted unmodified, the IERS's `finals2000A.all` hosted and refreshed with each release; CelesTrak's space weather, FES2004 and EOP 20 C04 not hosted, so the user adds them (section 6).
 9. **Monte Carlo** in a pool of workers, one run at a time per worker (section 7, item 6), not a threaded build. *Recommended.*
 10. **Rigg in WebFlukt.** To be decided later, once Rigg's core exists.

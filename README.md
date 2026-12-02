@@ -8,6 +8,18 @@ WebFlukt is a working name.
 
 **Licence:** MIT ([LICENSE](LICENSE)).
 
+## Publishing
+
+The site is published at https://cstausland.github.io/webflukt/ by `.github/workflows/pages.yml`, from a version tag or a start by hand (design note, section 10). Once, before the first deployment:
+
+1. Make the repository public (Settings > General > Danger Zone).
+2. Settings > Pages > Build and deployment > Source: **GitHub Actions**.
+3. Settings > Environments > `github-pages` > Deployment branches and tags: add a rule for tags `v*`.
+
+Then push the tag of the version in `package.json`, such as `git tag v0.1.0` and `git push origin v0.1.0`. While the repository variable `PREVIEW` is not `false`, the site is the unannounced preview: it carries a "Preview" label and asks search engines to leave it out. To end the preview, set `PREVIEW` to `false` (Settings > Secrets and variables > Actions > Variables) and run the workflow again by hand without the preview box.
+
+Before each release, refresh the IERS file with `npm run update-data -- <Flukt folder> eop`.
+
 ## Working on it
 
 It needs Node.js 24 or later. After `npm ci`, with `<Flukt folder>` a checkout of [Flukt](https://github.com/cstausland/flukt):

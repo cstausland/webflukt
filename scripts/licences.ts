@@ -165,7 +165,7 @@ ${l.notices ? `<details><summary>Notices of the code from others inside ${escape
 }
 
 /** The licences page, a page of its own without scripts. */
-export function licencesPage(l: Licences): string {
+export function licencesPage(l: Licences, options: { noIndex?: boolean } = {}): string {
   counter = 0;
   return `<!doctype html>
 <html lang="en-GB">
@@ -173,7 +173,7 @@ export function licencesPage(l: Licences): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>WebFlukt licences</title>
+${options.noIndex ? '<meta name="robots" content="noindex, nofollow">\n' : ""}<title>WebFlukt licences</title>
 <style>
 :root { color-scheme: light dark; --bg: #fff; --text: #1d2330; --muted: #5b6475; --line: #d9dde4; --panel: #f6f7f9; --accent: #1f5fbf;
   font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }

@@ -1,0 +1,93 @@
+# Publishes the site on GitHub Pages (design note, section 10): a version tag such as v0.1.0, or a
+# start by hand (Actions > Pages > Run workflow), builds the site, checks and tests it, and deploys
+# it to https://cstausland.github.io/webflukt/.
+#
+# While the unannounced preview lasts (section 9.5), the site carries a "Preview" label and asks
+# search engines to leave it out. A tag deploys a preview unless the repository variable PREVIEW is
+# "false" (Settings > Secrets and variables > Actions > Variables); a start by hand chooses.
+#
+# Before the first deployment: the repository is public, Settings > Pages > Source is "GitHub
+# Actions", and Settings > Environments > github-pages allows tags v* to deploy.
+
+name: Pages
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: "A preview: the Preview label, and kept out of search engines"
+        type: boolean
+        default: true
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      VITE_PREVIEW: ${{ (github.event_name == 'workflow_dispatch' && inputs.preview) || (github.event_name != 'workflow_dispatch' && vars.PREVIEW != 'false') }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - name: A tag is the app's version
+        if: github.ref_type == 'tag'
+        run: |
+          version="v$(node -p 'require("./package.json").version')"
+          if [ "$GITHUB_REF_NAME" != "$version" ]; then
+            echo "The tag $GITHUB_REF_NAME is not the version in package.json, $version." >&2
+            exit 1
+          fi
+      - run: npm ci
+      - name: TypeScript and ESLint
+        run: npm run check
+      - name: Unit tests
+        run: npm test
+      - name: Build
+        run: npm run build
+      - name: The preview's marks are there in a preview, and only there
+        run: |
+          if [ "$VITE_PREVIEW" = true ]; then
+            grep -q 'name="robots" content="noindex' dist/index.html
+          else
+            ! grep -q 'name="robots"' dist/index.html
+          fi
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests
+        run: npx playwright test --project=chromium
+      - name: Keep the traces of failed browser tests
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-test-results
+          path: test-results/
+          retention-days: 7
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

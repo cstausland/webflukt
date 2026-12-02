@@ -917,6 +917,11 @@ export function App() {
     <div className="app">
       <header className="top">
         <h1>WebFlukt</h1>
+        {import.meta.env.VITE_PREVIEW === "true" && (
+          <span className="preview-badge" title="This site is being tried out before it is announced. Things may still change.">
+            Preview
+          </span>
+        )}
         <ProjectBar
           examples={examples}
           projects={projects}

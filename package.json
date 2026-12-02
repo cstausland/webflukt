@@ -1,6 +1,6 @@
 {
   "name": "webflukt",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Flukt in the browser: edit a configuration, run it with Flukt compiled to WebAssembly and plot the results",
   "license": "MIT",

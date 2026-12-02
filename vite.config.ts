@@ -20,8 +20,16 @@ export const contentSecurityPolicy = [
   "form-action 'none'",
 ].join("; ");
 
-/** Puts the policy into the built page. The development server goes without it, since its
- *  hot reloading runs inline scripts. */
+/**
+ * Whether this build is the unannounced preview at the real address (design note, section 9.5):
+ * VITE_PREVIEW=true, as the Pages workflow sets it while the preview lasts. The pages then tell
+ * search engines to leave them out, and the app shows a "Preview" label.
+ */
+const preview = process.env.VITE_PREVIEW === "true";
+const noIndex = { tag: "meta", attrs: { name: "robots", content: "noindex, nofollow" }, injectTo: "head" } as const;
+
+/** Puts the policy into the built page, and in a preview the request to search engines. The
+ *  development server goes without them, since its hot reloading runs inline scripts. */
 function securityPolicy(): Plugin {
   return {
     name: "webflukt-content-security-policy",
@@ -33,6 +41,7 @@ function securityPolicy(): Plugin {
           attrs: { "http-equiv": "Content-Security-Policy", content: contentSecurityPolicy },
           injectTo: "head-prepend",
         },
+        ...(preview ? [noIndex] : []),
       ];
     },
   };
@@ -44,7 +53,7 @@ const root = fileURLToPath(new URL(".", import.meta.url));
  *  package in the app's code is on it. */
 function licencesPage(): Plugin {
   let base = "/";
-  const page = () => makeLicencesPage(collectLicences(root));
+  const page = () => makeLicencesPage(collectLicences(root), { noIndex: preview });
   return {
     name: "webflukt-licences",
     configResolved(config) {

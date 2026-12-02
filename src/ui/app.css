@@ -811,3 +811,15 @@ h2 {
     white-space: normal;
   }
 }
+
+/* The unannounced preview at the real address. */
+.preview-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--accent-text);
+  background: var(--accent);
+  border-radius: 3px;
+  padding: 0.05rem 0.4rem;
+}
