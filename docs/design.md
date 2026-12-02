@@ -266,7 +266,7 @@ Flukt needs items 2 to 5 of section 7.
 - the checks of section 9.4 (done on 2 December 2026);
 - the Pages workflow (built);
 - the preview at the real address (section 9.5), from version 0.1.0 on 2 December 2026 until 0.2.0, which ended it on 3 December;
-- then the announcement.
+- no announcement: the user decided on 3 December 2026 that none is needed. Flukt's README links to the site.
 
 **Later:**
 - groups, with a series per member;
