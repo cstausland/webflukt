@@ -269,6 +269,7 @@ Flukt needs items 2 to 5 of section 7.
 - groups, with a series per member;
 - possibly, a helper in Flukt's Python package that makes a WebFlukt share link from a configuration and the files it reads (`share-links.md`). Not planned; Flukt is not to change for it now.
 - Monte Carlo across workers (section 7, item 6);
+- optimisation, such as the pitch programme of `launch_to_orbit.jsonc`, which Flukt's `examples/optimize_launch_to_orbit.py` optimises with SciPy in about 6,500 flights. Flukt only simulates, but its module has what this needs: `model.simulation(values)` starts a run from other values of the stored variables, without a new setup. One flight of that example takes 3 to 5 ms in a browser, so the whole search would take seconds across several workers. The app would need an optimiser in JavaScript (differential evolution, then Nelder–Mead), the workers of Monte Carlo, and a way to state the problem without code: the stored variables and their bounds, what to maximise, and the limits, such as a periapsis of at least 200 km. How the problem is stated is the question to decide first;
 - a view of linear models and their modes;
 - a ground track or 3D view;
 - perhaps Rigg's forms.
