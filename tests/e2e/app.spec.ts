@@ -54,7 +54,7 @@ async function open(page: Page, example?: string): Promise<void> {
   await expect(page.getByTestId("version")).toHaveText(
     `Flukt ${manifest.flukt.version} (${manifest.flukt.revision})`,
   );
-  await expect(page.getByRole("button", { name: "Run" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
   await expect(mainTab(page)).toContainText(list.examples[0]!.file);
   if (example) {
     await page.getByTestId("project").selectOption(`example:${example}`);
@@ -86,7 +86,7 @@ async function appendToFirstLine(page: Page, text: string): Promise<void> {
 const editorText = (page: Page) => page.getByTestId("editor").locator(".view-lines");
 
 async function run(page: Page, number = 1): Promise<void> {
-  await page.getByRole("button", { name: "Run" }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(status(page)).toContainText("Finished", { timeout: 45_000 });
   await expect(page.locator(".run-chip.current")).toContainText(`#${number}`);
 }
@@ -407,7 +407,7 @@ test("on a phone, one panel at a time: Run shows the charts, the status the even
   // Nothing folds on a phone.
   await expect(page.getByRole("button", { name: "Hide the Configuration panel" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Run" }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(status(page)).toContainText("Finished", { timeout: 45_000 });
   await expect(tab("Charts")).toHaveAttribute("aria-pressed", "true");
   await expect(chart(page).locator(".chart canvas")).toBeVisible();
@@ -429,7 +429,7 @@ test("on a phone, one panel at a time: Run shows the charts, the status the even
   await tab("Configuration").click();
   await replaceText(page, '{ "format_version": 1, "setup": { "stop": "geo.altitud < 0" } }');
   await expect(status(page)).toContainText("Cannot run:");
-  await page.getByRole("button", { name: "Run" }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(status(page)).toContainText("Cannot run:");
   // What does not happen needs a moment to not happen.
   await page.waitForTimeout(1000);
@@ -444,18 +444,18 @@ test("Stop ends a long run, and the next run goes on as usual", async ({ page })
   await replaceText(page, oneLine(day.replace('"time >= 86400"', '"time >= 86400000"')));
   await expect(projectChosen(page)).toContainText("(changed)");
 
-  await page.getByRole("button", { name: "Run" }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(status(page)).toContainText("Running:");
   // The chart grows while the run goes on.
   await expect(chart(page).locator(".chart canvas")).toBeVisible();
-  await page.getByRole("button", { name: "Stop" }).click();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(status(page)).toContainText("Stopped at");
-  await expect(page.getByRole("button", { name: "Run" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Run", exact: true })).toBeEnabled();
   expect(Number(await chart(page).locator(".chart").getAttribute("data-rows"))).toBeGreaterThan(0);
 
-  await page.getByRole("button", { name: "Run" }).click();
+  await page.getByRole("button", { name: "Run", exact: true }).click();
   await expect(status(page)).toContainText("Running:");
-  await page.getByRole("button", { name: "Stop" }).click();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(status(page)).toContainText("Stopped at");
 });
 

@@ -70,20 +70,14 @@ export function RunBar({ engine, status, onRun, onStop, onStatus }: Props) {
   return (
     <div className="runbar">
       <button type="button" className="primary" onClick={onRun} disabled={engine !== "ready"}>
-        ▶ Run
+        <span aria-hidden="true">▶</span> Run
       </button>
       <button type="button" onClick={onStop} disabled={engine !== "running"}>
-        ■ Stop
+        <span aria-hidden="true">■</span> Stop
       </button>
       {onStatus ? (
-        // Named for what it does; the message inside is still read out as it changes.
-        <button
-          type="button"
-          className="status-button"
-          onClick={onStatus}
-          aria-label="Show the whole message and the events"
-          title="Show the whole message and the events"
-        >
+        // Named by the message it shows, as its label must be; the title says what it does.
+        <button type="button" className="status-button" onClick={onStatus} title="Show the whole message and the events">
           {message}
         </button>
       ) : (

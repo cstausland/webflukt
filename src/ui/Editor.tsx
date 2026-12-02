@@ -23,6 +23,18 @@ interface Props {
   problem: Problem | null;
 }
 
+/**
+ * Monaco's dark theme, with comments in a lighter green: its own, #608b4e on #1e1e1e, has a
+ * contrast of 4.2 to 1, below the 4.5 that WCAG asks of text this size. #6a9955, the colour of
+ * comments in VS Code's present dark theme, has 5.0.
+ */
+monaco.editor.defineTheme("webflukt-dark", {
+  base: "vs-dark",
+  inherit: true,
+  rules: [{ token: "comment", foreground: "6a9955" }],
+  colors: {},
+});
+
 const leaveHint = "Tab moves on from here. After other keys, Tab indents: press Esc, then Tab, to leave.";
 const hintShownMs = 8000;
 
@@ -192,7 +204,7 @@ export function Editor({ scope, path, value, onChange, onRun, problem }: Props) 
   }, [problem, path, scope]);
 
   useEffect(() => {
-    monaco.editor.setTheme(dark ? "vs-dark" : "vs");
+    monaco.editor.setTheme(dark ? "webflukt-dark" : "vs");
   }, [dark]);
 
   return (

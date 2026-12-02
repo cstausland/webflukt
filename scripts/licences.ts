@@ -173,8 +173,8 @@ function entry(l: Licence): string {
 <h3>${escape(l.name)}${l.version ? ` <span class="version">${escape(l.version)}</span>` : ""}</h3>
 <p><span class="licence">${escape(l.licence)}</span> · ${linked(l.source)}</p>
 ${l.citation ? `<p class="citation">Cite: ${linked(l.citation)}</p>` : ""}
-${l.text ? `<pre>${escape(l.text)}</pre>` : ""}
-${l.notices ? `<details><summary>Notices of the code from others inside ${escape(l.name)}</summary><pre>${escape(l.notices)}</pre></details>` : ""}
+${l.text ? `<pre tabindex="0">${escape(l.text)}</pre>` : ""}
+${l.notices ? `<details><summary>Notices of the code from others inside ${escape(l.name)}</summary><pre tabindex="0">${escape(l.notices)}</pre></details>` : ""}
 </section>`;
 }
 

@@ -96,7 +96,7 @@ button.primary:not(:disabled) {
 .app {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   height: 100%;
 }
 
@@ -112,12 +112,9 @@ button.primary:not(:disabled) {
   grid-row: 3;
 }
 
-.app > .splitter.rows {
-  grid-row: 4;
-}
-
+/* The bar that sets the events' height is the footer's first child. */
 .app > .bottom {
-  grid-row: 5;
+  grid-row: 4;
 }
 
 .top {
@@ -353,6 +350,9 @@ dialog.share textarea {
 /* The button in a panel's header that folds it away. */
 .fold {
   flex: none;
+  /* At least 24 px each way, the smallest target WCAG 2.2 allows. */
+  min-width: 24px;
+  min-height: 24px;
   padding: 0 0.55rem;
   border: none;
   border-radius: 0;
@@ -474,13 +474,15 @@ h2 {
 
 .outputs-list summary {
   cursor: pointer;
+  min-height: 24px;
   padding: 0.15rem 0;
   font-weight: 600;
 }
 
+/* Room between a group's heading and its first box, so that each has its 24 px. */
 .outputs-list ul {
   list-style: none;
-  margin: 0 0 0.3rem;
+  margin: 0.2rem 0 0.3rem;
   padding: 0 0 0 0.9rem;
 }
 
@@ -1022,7 +1024,6 @@ h2 {
   }
 
   .app > .work,
-  .app > .splitter.rows,
   .app > .bottom {
     grid-column: 1 / -1;
   }

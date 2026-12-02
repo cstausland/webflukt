@@ -1150,17 +1150,17 @@ export function App() {
           </section>
         )}
       </main>
-      {!narrow && eventsOpen && (
-        <Splitter
-          between="rows"
-          value={logHeight}
-          min={logMinHeight}
-          max={Math.max(logMinHeight, viewportHeight - workMinHeight)}
-          onChange={setLogHeight}
-          label="Height of the events"
-        />
-      )}
       <footer className="bottom" style={{ "--log-height": `${logHeight}px` } as CSSProperties}>
+        {!narrow && eventsOpen && (
+          <Splitter
+            between="rows"
+            value={logHeight}
+            min={logMinHeight}
+            max={Math.max(logMinHeight, viewportHeight - workMinHeight)}
+            onChange={setLogHeight}
+            label="Height of the events"
+          />
+        )}
         <RunBar
           engine={state}
           status={status}
