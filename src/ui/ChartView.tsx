@@ -3,7 +3,7 @@ import uPlot from "uplot";
 import "uplot/dist/uPlot.min.css";
 import type { FluktEvent, UnitConversion } from "../engine/types";
 import { formatNumber } from "./format";
-import { columnOf, type RunData } from "./series";
+import { columnOf, whyUnrecorded, type RunData } from "./series";
 import { cssColour, useDarkMode } from "./theme";
 import { defaultUnit, unitChoices } from "./units";
 import type { Part } from "./variables";
@@ -102,6 +102,8 @@ interface Built {
   xLabel: string;
   xUnit: string;
   missing: string[];
+  /** Outputs on the chart that the configuration cannot record, and why. */
+  cannot: { name: string; why: string }[];
   unconvertible: string[];
 }
 
@@ -118,6 +120,7 @@ export function ChartView(props: Props) {
     const text = cssColour("--text");
     const grid = cssColour("--grid");
     const current = runs.find((r) => r.kind === "current");
+    const cannotRecord = new Map((current?.data.unrecorded ?? []).map((u) => [u.name, u.reason]));
     const recordedUnit = (n: string) => (current && columnOf(current.data, n)?.unit) ?? parts.get(n)?.unit ?? "";
     const xUnit = shownUnit(units, spec.x, recordedUnit(spec.x));
     const series: uPlot.Series[] = [{}];
@@ -202,7 +205,10 @@ export function ChartView(props: Props) {
       readout,
       xLabel: spec.x,
       xUnit,
-      missing,
+      missing: missing.filter((n) => !cannotRecord.has(n)),
+      cannot: [...new Set([spec.x, ...missing])]
+        .filter((n) => cannotRecord.has(n))
+        .map((name) => ({ name, why: whyUnrecorded(cannotRecord.get(name)!) })),
       unconvertible,
     };
   }, [spec, runs, parts, units, conversion, dark]);
@@ -449,6 +455,11 @@ export function ChartView(props: Props) {
           {runs.length > 0 && built.missing.length > 0 && (
             <p className="note">Not recorded in this run yet: {built.missing.join(", ")}. Run again to plot.</p>
           )}
+          {built.cannot.map((c) => (
+            <p key={c.name} className="note" data-testid="unrecorded">
+              {c.name} cannot be recorded in this configuration{c.why ? `: ${c.why}` : ""}.
+            </p>
+          ))}
           {built.unconvertible.length > 0 && (
             <p className="note">Flukt cannot show {built.unconvertible.join(", ")} in the unit chosen.</p>
           )}

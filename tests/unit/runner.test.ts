@@ -2,7 +2,7 @@
 
 import { beforeAll, expect, test } from "vitest";
 import type { MainModule } from "../../vendor/flukt/flukt.js";
-import { check, run } from "../../src/engine/runner";
+import { check, names, run } from "../../src/engine/runner";
 import type { Project, RunResult } from "../../src/engine/types";
 import { allExampleFiles, exampleProject, hooks, loadFlukt } from "./flukt";
 
@@ -54,6 +54,7 @@ test("a variable the configuration lacks in the app's recorder does not stop the
   expect(result.status).toBe("finished");
   expect(result.appRecorder).toBeNull();
   expect(Object.keys(result.recordings)).toEqual(["trajectory"]);
+  expect(result.unrecorded.map((u) => u.name)).toEqual(["no.such"]);
   // The user's own mistakes are reported against the user's text, with the recorder or without.
   const broken = exampleProject("flat_earth_rocket.jsonc");
   broken.files[broken.main] = broken.files[broken.main]!.replace('"constant"', '"constnt"');
@@ -61,6 +62,42 @@ test("a variable the configuration lacks in the app's recorder does not stop the
   expect(invalid.status).toBe("invalid");
   expect(invalid.message).toMatch(/constnt/);
   expect(invalid.place?.pointer).toMatch(/^\/setup\/models\/gravity/);
+});
+
+test("outputs the model lists but this configuration cannot record are left out, with Flukt's reason", async () => {
+  // A latitude over a flat Earth: Flukt says so when the model is made.
+  const flat = await run(flukt, { project: exampleProject("flat_earth_rocket.jsonc"), record: ["time", "geo.altitude", "geo.latitude", "body.lvlh_pitch"] }, hooks());
+  expect(flat.status).toBe("finished");
+  expect(flat.appRecorder).not.toBeNull();
+  expect(flat.recordings[flat.appRecorder!]!.columns).toEqual(["time", "geo.altitude"]);
+  expect(flat.unrecorded.map((u) => u.name).sort()).toEqual(["body.lvlh_pitch", "geo.latitude"]);
+  expect(flat.unrecorded.find((u) => u.name === "geo.latitude")!.reason).toMatch(/flat Earth has no latitude/);
+  // East over a round Earth, in a phase from the vehicle file: Flukt places the error there.
+  const round = await run(flukt, { project: exampleProject("six_dof_rocket.jsonc"), record: ["time", "aero.mach", "geo.east"] }, hooks());
+  expect(round.status).toBe("finished");
+  expect(round.recordings[round.appRecorder!]!.columns).toEqual(["time", "aero.mach"]);
+  expect(round.unrecorded.map((u) => u.name)).toEqual(["geo.east"]);
+  expect(round.unrecorded[0]!.reason).toMatch(/^phase 'rail': geo\.east is needed/);
+  // A vector whose components Flukt names, such as aero.angular_acceleration.x.
+  const vector = await run(flukt, { project: exampleProject("flat_earth_rocket.jsonc"), record: ["time", "aero.angular_acceleration"] }, hooks());
+  expect(vector.status).toBe("finished");
+  expect(vector.appRecorder).toBeNull();
+  expect(vector.unrecorded.map((u) => u.name)).toEqual(["aero.angular_acceleration"]);
+  // The configuration's own mistake is still reported as its own, whatever else is ticked.
+  const broken = exampleProject("flat_earth_rocket.jsonc");
+  broken.files[broken.main] = broken.files[broken.main]!.replace('"constant"', '"constnt"');
+  const invalid = await run(flukt, { project: broken, record: ["time", "geo.latitude"] }, hooks());
+  expect(invalid.status).toBe("invalid");
+  expect(invalid.message).toMatch(/constnt/);
+});
+
+test("a message names a variable, or one of its components, but not a longer name", () => {
+  const message = "phase 'main': aero.angular_acceleration.x is needed by an output or condition, but nothing computes it";
+  expect(names(message, "aero.angular_acceleration")).toBe(true);
+  expect(names(message, "aero.angular")).toBe(false);
+  expect(names(message, "angular_acceleration")).toBe(false);
+  expect(names("geo.east_rate is needed", "geo.east")).toBe(false);
+  expect(names("geo.east is needed", "geo.east")).toBe(true);
 });
 
 test("the rows of each slice add up to the recordings", async () => {

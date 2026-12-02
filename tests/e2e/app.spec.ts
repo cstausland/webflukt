@@ -208,6 +208,25 @@ test("the keyboard moves past the editor and through the menus", async ({ page }
   await expect(files).not.toHaveAttribute("open");
 });
 
+test("an output the model lists but this configuration cannot record does not stop it running", async ({ page }) => {
+  await open(page);
+  await run(page);
+  // A flat Earth has no latitude, though the model lists geo.latitude among its outputs.
+  await tick(page, "geo.latitude");
+  await expect(page.locator(".run-chip.current")).toContainText("#2");
+  await expect(status(page)).toContainText("Finished");
+  await expect(chart(page).getByTestId("unrecorded")).toHaveText(
+    "geo.latitude cannot be recorded in this configuration: in phase 'main', a flat Earth has no latitude or longitude.",
+  );
+  // Another output, which it can record, runs again once and is plotted.
+  await tick(page, "aero.dynamic_pressure");
+  await expect(page.locator(".run-chip.current")).toContainText("#3");
+  await expect(chart(page).locator(".chart")).toHaveAttribute("aria-label", /aero\.dynamic_pressure/);
+  // Copying the plotted outputs into the configuration leaves it out, so the configuration runs.
+  await page.getByRole("button", { name: "Copy the plotted outputs into the configuration" }).click();
+  await run(page, 4);
+});
+
 test("another x axis and other units change the chart; a second chart plots on its own", async ({ page }) => {
   await open(page);
   await run(page);

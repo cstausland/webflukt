@@ -44,7 +44,7 @@ async function compile(url: string): Promise<WebAssembly.Module> {
 function endedResult(status: "stopped" | "failed", message: string): RunResult {
   return {
     status, message, place: null, time: 0, phase: "", setupMs: 0, runMs: 0, statistics: null,
-    events: [], recordings: {}, appRecorder: null, variables: [], output: [],
+    events: [], recordings: {}, appRecorder: null, unrecorded: [], variables: [], output: [],
   };
 }
 

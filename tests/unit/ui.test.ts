@@ -2,7 +2,7 @@
 
 import { beforeAll, expect, test } from "vitest";
 import type { MainModule } from "../../vendor/flukt/flukt.js";
-import { columnOf, LiveRun, ownRecordedNames } from "../../src/ui/series";
+import { columnOf, LiveRun, ownRecordedNames, whyUnrecorded } from "../../src/ui/series";
 import { unitChoices, unitsWithChoices } from "../../src/ui/units";
 import { grouped, partsOf } from "../../src/ui/variables";
 import { loadFlukt } from "./flukt";
@@ -63,4 +63,14 @@ test("a live run grows with the rows of each slice, and columns come from the ap
   expect(columnOf(late, "geo.altitude")?.data.length).toBe(1003);
   expect(columnOf(late, "no.such")).toBeNull();
   expect([...ownRecordedNames(late)]).toEqual(["time", "geo.altitude"]);
+});
+
+test("Flukt's reason that an output cannot be recorded reads without the output's name", () => {
+  expect(whyUnrecorded("phase 'main': geo.latitude is needed by an output or condition, but a flat Earth has no latitude or longitude")).toBe(
+    "in phase 'main', a flat Earth has no latitude or longitude",
+  );
+  expect(whyUnrecorded("phase 'rail': thrust.propellant_flow is needed by an output or condition, but it is not set.")).toBe(
+    "in phase 'rail', it is not set",
+  );
+  expect(whyUnrecorded("something else.")).toBe("something else");
 });

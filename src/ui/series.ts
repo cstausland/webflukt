@@ -1,12 +1,22 @@
 // The data of a run for plotting: a column from the app's recording, or from the
 // configuration's own, and a run that is still going, assembled from the rows of each slice.
 
-import type { Recording, RunResult } from "../engine/types";
+import type { Recording, RunResult, Unrecorded } from "../engine/types";
 
-/** What a chart needs of a run: its recordings, and which of them is the app's. */
+/** What a chart needs of a run: its recordings, which of them is the app's, and the outputs
+ *  the configuration could not record. */
 export interface RunData {
   recordings: Record<string, Recording>;
   appRecorder: string | null;
+  unrecorded?: Unrecorded[];
+}
+
+/** Flukt's reason that an output cannot be recorded, without the part that names the output:
+ *  "phase 'main': geo.latitude is needed by an output or condition, but a flat Earth has no
+ *  latitude or longitude" gives "in phase 'main', a flat Earth has no latitude or longitude". */
+export function whyUnrecorded(reason: string): string {
+  const m = /^phase '([^']*)': \S+ is needed by an output or condition, but (.*)$/s.exec(reason.trim());
+  return (m ? `in phase '${m[1]}', ${m[2]}` : reason.trim()).replace(/\.$/, "");
 }
 
 export interface Column {

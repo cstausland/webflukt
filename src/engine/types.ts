@@ -72,10 +72,18 @@ export interface RunResult {
   recordings: Record<string, Recording>;
   /** The name of the app's own recorder among the recordings, if it had one. */
   appRecorder: string | null;
+  /** Outputs the app was asked to record that this configuration cannot record. */
+  unrecorded: Unrecorded[];
   /** The variables of the model, once it was set up. */
   variables: VariableInfo[];
   /** Text the run printed, from Lua scripts for example. */
   output: string[];
+}
+
+/** An output the configuration cannot record, with Flukt's reason. */
+export interface Unrecorded {
+  name: string;
+  reason: string;
 }
 
 export type CheckResult =

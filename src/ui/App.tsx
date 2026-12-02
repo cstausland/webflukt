@@ -841,8 +841,10 @@ export function App() {
 
   // ---- Charts and runs.
 
-  /** Whether plotting `names` needs another run: there was a run, and it did not record them. */
-  const needsRun = (names: string[]) => !!latest && names.some((n) => !columnOf(latest.result, n));
+  /** Whether plotting `names` needs another run: there was a run, and it did not record them,
+   *  nor find that it cannot. */
+  const needsRun = (names: string[]) =>
+    !!latest && names.some((n) => !columnOf(latest.result, n) && !latest.result.unrecorded.some((u) => u.name === n));
 
   const changeChart = (spec: ChartSpec) => {
     const before = charts.find((c) => c.id === spec.id);
@@ -933,7 +935,9 @@ export function App() {
   const copyRecorder = () => {
     const config = parseConfiguration(text);
     if (!config) return;
-    editFile(main, copyRecorderInto(text, record, freeRecorderName(config)));
+    // Not the outputs this configuration cannot record, which would stop it from running.
+    const cannot = new Set(latest?.result.unrecorded.map((u) => u.name));
+    editFile(main, copyRecorderInto(text, record.filter((n) => !cannot.has(n)), freeRecorderName(config)));
     setShown(main);
   };
 
