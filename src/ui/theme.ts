@@ -13,6 +13,24 @@ export function useDarkMode(): boolean {
   );
 }
 
+/** Screens this narrow show one panel at a time, picked with tabs, as do phones on their side.
+ *  app.css has the same media query. */
+const narrowQuery = window.matchMedia("(max-width: 900px), (max-height: 500px) and (pointer: coarse)");
+
+/** Whether the screen is narrow, now. */
+export const isNarrow = (): boolean => narrowQuery.matches;
+
+/** Whether the screen is narrow, following changes. */
+export function useNarrow(): boolean {
+  return useSyncExternalStore(
+    (notify) => {
+      narrowQuery.addEventListener("change", notify);
+      return () => narrowQuery.removeEventListener("change", notify);
+    },
+    isNarrow,
+  );
+}
+
 function onResize(notify: () => void): () => void {
   window.addEventListener("resize", notify);
   return () => window.removeEventListener("resize", notify);

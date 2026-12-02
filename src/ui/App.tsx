@@ -24,18 +24,20 @@ import { ChartsPanel, earlierRunsShown } from "./ChartsPanel";
 import type { ChartSpec, DrawnRun } from "./ChartView";
 import { DataFilesBar, type DataState } from "./DataFilesBar";
 import { Editor, type Problem } from "./Editor";
-import { EventLog } from "./EventLog";
+import { EventList, EventLog } from "./EventLog";
 import { FileTabs } from "./FileTabs";
+import { focusFold, Rail, type Foldable } from "./Fold";
+import { Menu } from "./Menu";
 import { fileUri, setSchemaUses, setVocabulary, type SchemaUse } from "./monaco";
 import { OutputsPanel } from "./OutputsPanel";
 import { rangeOf } from "./places";
 import { ProjectBar } from "./ProjectBar";
 import { recall, remember } from "./remember";
-import { RunBar, type EngineState } from "./RunBar";
+import { RunBar, runStatus, type EngineState } from "./RunBar";
 import { columnOf, LiveRun, ownRecordedNames, type RunData, type RunRecord } from "./series";
 import { ShareDialog } from "./ShareDialog";
 import { Splitter } from "./Splitter";
-import { useViewportHeight, useViewportWidth } from "./theme";
+import { isNarrow, useNarrow, useViewportHeight, useViewportWidth } from "./theme";
 import { defaultUnit } from "./units";
 import { partIndex } from "./variables";
 
@@ -47,6 +49,8 @@ const saveDelayMs = 400;
 const panelMinWidth = 180;
 const chartsMinWidth = 260;
 const splitterWidth = 6;
+/** The width of a folded panel's strip, as in app.css. */
+const railWidth = 28;
 const logMinHeight = 40;
 const workMinHeight = 260;
 /** How many unpinned runs the list of runs keeps. */
@@ -54,7 +58,9 @@ const runsKept = 8;
 /** Files longer than this, in characters, are given to Flukt but not shown in the editor. */
 const maxEditorLength = 4_000_000;
 
-type Tab = "editor" | "outputs" | "charts";
+/** The panels of narrow screens, one at a time. */
+type Tab = "editor" | "outputs" | "charts" | "events";
+const tabNames: Record<Tab, string> = { editor: "Configuration", outputs: "Outputs", charts: "Charts", events: "Events" };
 
 const conversionKey = (from: string, to: string) => `${from}\u0000${to}`;
 const identity: UnitConversion = { scale: 1, offset: 0 };
@@ -92,10 +98,14 @@ function listed(paths: string[], most = 4): string {
   return paths.length <= most ? paths.join(", ") : `${paths.slice(0, most).join(", ")} and ${paths.length - most} more`;
 }
 
+/** How the panels are laid out on wide screens, kept for the next visit. */
 interface Layout {
   editorWidth: number;
   outputsWidth: number;
   logHeight: number;
+  editorFolded: boolean;
+  outputsFolded: boolean;
+  eventsOpen: boolean;
 }
 
 function recalledLayout(): Partial<Layout> {
@@ -105,6 +115,10 @@ function recalledLayout(): Partial<Layout> {
   for (const k of ["editorWidth", "outputsWidth", "logHeight"] as const) {
     const v = (l as Record<string, unknown>)[k];
     if (typeof v === "number" && Number.isFinite(v) && v > 0) out[k] = v;
+  }
+  for (const k of ["editorFolded", "outputsFolded", "eventsOpen"] as const) {
+    const v = (l as Record<string, unknown>)[k];
+    if (typeof v === "boolean") out[k] = v;
   }
   return out;
 }
@@ -153,17 +167,32 @@ export function App() {
   // Opening another project begins a new generation; a run of an earlier one shows nothing.
   const generation = useRef(0);
 
-  // The sizes of the panels, which the splitters between them set, kept for the next visit.
+  // The sizes of the panels, which the splitters between them set; the configuration and the
+  // outputs folded away to strips at their side; and whether the events under the run bar are
+  // open. All are for wide screens, and kept for the next visit. Narrow screens show one panel at
+  // a time instead.
   const viewportWidth = useViewportWidth();
   const viewportHeight = useViewportHeight();
-  const [editorWidth, setEditorWidth] = useState(() => recalledLayout().editorWidth ?? Math.round(window.innerWidth * 0.38));
-  const [outputsWidth, setOutputsWidth] = useState(() => recalledLayout().outputsWidth ?? 304);
-  const [logHeight, setLogHeight] = useState(() => recalledLayout().logHeight ?? Math.round(window.innerHeight * 0.2));
+  const narrow = useNarrow();
+  const [recalled] = useState(recalledLayout);
+  const [editorWidth, setEditorWidth] = useState(() => recalled.editorWidth ?? Math.round(window.innerWidth * 0.38));
+  const [outputsWidth, setOutputsWidth] = useState(() => recalled.outputsWidth ?? 304);
+  const [logHeight, setLogHeight] = useState(() => recalled.logHeight ?? Math.round(window.innerHeight * 0.2));
+  const [editorFolded, setEditorFolded] = useState(recalled.editorFolded ?? false);
+  const [outputsFolded, setOutputsFolded] = useState(recalled.outputsFolded ?? false);
+  const [eventsOpen, setEventsOpen] = useState(recalled.eventsOpen ?? false);
   const [tab, setTab] = useState<Tab>("editor");
   useEffect(() => {
-    const timer = setTimeout(() => remember("layout", { editorWidth, outputsWidth, logHeight } satisfies Layout), 300);
+    const layout: Layout = { editorWidth, outputsWidth, logHeight, editorFolded, outputsFolded, eventsOpen };
+    const timer = setTimeout(() => remember("layout", layout), 300);
     return () => clearTimeout(timer);
-  }, [editorWidth, outputsWidth, logHeight]);
+  }, [editorWidth, outputsWidth, logHeight, editorFolded, outputsFolded, eventsOpen]);
+  const fold = (panel: Foldable, folded: boolean) => {
+    (panel === "editor" ? setEditorFolded : setOutputsFolded)(folded);
+    focusFold(panel, folded);
+  };
+  const editorAway = editorFolded && !narrow;
+  const outputsAway = outputsFolded && !narrow;
 
   const say = useCallback((text: string, bad = false) => setNotice({ text, bad }), []);
   useEffect(() => {
@@ -296,12 +325,16 @@ export function App() {
   const [fetching, setFetching] = useState(false);
   const waiting = useRef(false);
 
+  /** Whether the charts take the screen once the run is under way: a run started with Run or
+   *  Ctrl+Enter, on a narrow screen. A configuration that cannot run stays in view. */
+  const showCharts = useRef(false);
+
   /** Starts a run, recording `recordNow` if given (else the charts' outputs as last rendered),
-   *  once the hosted data files it needs have come. */
-  const startRun = useCallback(function launch(recordNow?: string[]) {
+   *  once the hosted data files it needs have come. Whether it started. */
+  const startRun = useCallback(function launch(recordNow?: string[]): boolean {
     const { engine, current, record, handle, needs } = now.current;
     const project = current();
-    if (!engine || !project || handle || waiting.current) return;
+    if (!engine || !project || handle || waiting.current) return false;
     const started = generation.current;
     waiting.current = true;
     setFetching(true);
@@ -310,6 +343,13 @@ export function App() {
       setFetching(false);
       if (started === generation.current) go(engine, p, recordNow ?? record);
     });
+    return true;
+
+    function chartsShown() {
+      if (!showCharts.current) return;
+      showCharts.current = false;
+      if (isNarrow()) setTab("charts");
+    }
 
     function go(engine: Engine, p: Project, record: string[]) {
       const config = parseConfiguration(now.current.text);
@@ -322,6 +362,7 @@ export function App() {
         liveRun.append(prog.rows);
         setLive(liveRun.snapshot());
         setProgress(prog);
+        chartsShown();
       });
       now.current.handle = h;
       setHandle(h);
@@ -331,6 +372,8 @@ export function App() {
         setLive(null);
         setProgress(null);
         if (started !== generation.current) return;
+        if (r.status === "finished" || r.status === "stopped") chartsShown();
+        showCharts.current = false;
         setResult(r);
         setCheck(null);
         if (r.status !== "invalid") {
@@ -348,6 +391,11 @@ export function App() {
     }
   }, []);
   const runAgain = useRef(false);
+
+  /** A run started with Run or Ctrl+Enter. */
+  const runByHand = useCallback(() => {
+    if (startRun()) showCharts.current = true;
+  }, [startRun]);
 
   // ---- Projects: opening, keeping, and making them (design note, section 5).
 
@@ -400,6 +448,7 @@ export function App() {
   const show = useCallback((p: StoredProject, flukts: Files | null) => {
     ++generation.current;
     now.current.handle?.stop();
+    showCharts.current = false;
     const example = examples.find((e) => e.file === p.example);
     const views = p.view?.charts.length ? p.view.charts : [{ x: example?.x ?? "time", ys: example ? [example.y] : [] }];
     const specs = views.map((c, i) => ({ id: i + 1, x: c.x, ys: c.ys }));
@@ -903,6 +952,7 @@ export function App() {
 
   const state: EngineState =
     engineError && !engine ? "broken" : !engine ? "loading" : handle ? "running" : fetching ? "fetching" : "ready";
+  const status = runStatus(state, engineError, progress, result, check);
   const chartName = `Chart ${Math.max(1, charts.findIndex((c) => c.id === chosenChart?.id) + 1)}`;
   const shownRun = latest?.result ?? null;
 
@@ -912,6 +962,19 @@ export function App() {
   const editable = typeof shownContent === "string" && shownContent.length <= maxEditorLength;
   const editorPath = editable ? shown : main;
   const editorValue = project?.files[editorPath];
+
+  const licences = `${import.meta.env.BASE_URL}licences.html`;
+  const version = info ? `Flukt ${info.version} (${info.revision})` : "";
+  // The columns of the panels on wide screens: a folded panel's strip has no splitter.
+  const columns = [
+    editorAway ? "auto" : `minmax(0, ${editorWidth}px)`,
+    editorAway ? null : "auto",
+    outputsAway ? "auto" : `minmax(0, ${outputsWidth}px)`,
+    outputsAway ? null : "auto",
+    `minmax(${chartsMinWidth}px, 1fr)`,
+  ];
+  const editorSpace = editorAway ? railWidth : editorWidth + splitterWidth;
+  const outputsSpace = outputsAway ? railWidth : outputsWidth + splitterWidth;
 
   return (
     <div className="app">
@@ -940,13 +1003,26 @@ export function App() {
           onZipOut={saveZip}
           onShare={share}
         />
-        <span className="spacer" />
-        <a className="licences" href={`${import.meta.env.BASE_URL}licences.html`} target="_blank" rel="noopener">
-          Licences
-        </a>
-        <span className="version" data-testid="version">
-          {info ? `Flukt ${info.version} (${info.revision})` : ""}
-        </span>
+        {narrow ? (
+          <Menu
+            label={<span aria-hidden="true">⋯</span>}
+            name="More"
+            title="Licences and Flukt's version"
+            testId="more-menu"
+            items={[{ label: "Licences", href: licences }]}
+            footer={<span data-testid="version">{version}</span>}
+          />
+        ) : (
+          <>
+            <span className="spacer" />
+            <a className="licences" href={licences} target="_blank" rel="noopener">
+              Licences
+            </a>
+            <span className="version" data-testid="version">
+              {version}
+            </span>
+          </>
+        )}
         {notice && (
           <p className={`notice${notice.bad ? " bad" : ""}`} role="status" data-testid="notice">
             <span>{notice.text}</span>
@@ -957,22 +1033,18 @@ export function App() {
         )}
       </header>
       <nav className="tabs" aria-label="Panels">
-        {(["editor", "outputs", "charts"] as const).map((t) => (
+        {(Object.keys(tabNames) as Tab[]).map((t) => (
           <button key={t} type="button" aria-pressed={tab === t} onClick={() => setTab(t)}>
-            {t === "editor" ? "Configuration" : t === "outputs" ? "Outputs" : "Charts"}
+            {tabNames[t]}
           </button>
         ))}
       </nav>
-      <main
-        className="work"
-        data-tab={tab}
-        style={{
-          gridTemplateColumns: `minmax(0, ${editorWidth}px) auto minmax(0, ${outputsWidth}px) auto minmax(${chartsMinWidth}px, 1fr)`,
-        }}
-      >
-        <section className="panel editor-panel" aria-label="Configuration">
+      <main className="work" data-tab={tab} style={{ gridTemplateColumns: columns.filter(Boolean).join(" ") }}>
+        {editorAway && <Rail panel="editor" onOpen={() => fold("editor", false)} />}
+        <section className="panel editor-panel" aria-label="Configuration" hidden={editorAway}>
           {project && (
             <FileTabs
+              onFold={narrow ? undefined : () => fold("editor", true)}
               paths={Object.keys(project.files)}
               main={main}
               shown={shown}
@@ -991,7 +1063,7 @@ export function App() {
                 path={editorPath}
                 value={editorValue}
                 onChange={editFile}
-                onRun={() => startRun()}
+                onRun={runByHand}
                 problem={editorPath === main ? problem : null}
               />
             </div>
@@ -1014,15 +1086,20 @@ export function App() {
             </div>
           )}
         </section>
-        <Splitter
-          between="columns"
-          value={editorWidth}
-          min={panelMinWidth}
-          max={Math.max(panelMinWidth, viewportWidth - outputsWidth - chartsMinWidth - 2 * splitterWidth)}
-          onChange={setEditorWidth}
-          label="Width of the configuration"
-        />
+        {!editorAway && (
+          <Splitter
+            between="columns"
+            value={editorWidth}
+            min={panelMinWidth}
+            max={Math.max(panelMinWidth, viewportWidth - outputsSpace - chartsMinWidth - splitterWidth)}
+            onChange={setEditorWidth}
+            label="Width of the configuration"
+          />
+        )}
+        {outputsAway && <Rail panel="outputs" onOpen={() => fold("outputs", false)} />}
         <OutputsPanel
+          hidden={outputsAway}
+          onFold={narrow ? undefined : () => fold("outputs", true)}
           variables={outputs}
           ofModel={variables !== null}
           recordedByConfiguration={shownRun ? ownRecordedNames(shownRun) : new Set()}
@@ -1031,14 +1108,16 @@ export function App() {
           onToggle={toggle}
           onCopyRecorder={record.length > 1 && parseConfiguration(text) ? copyRecorder : null}
         />
-        <Splitter
-          between="columns"
-          value={outputsWidth}
-          min={panelMinWidth}
-          max={Math.max(panelMinWidth, viewportWidth - editorWidth - chartsMinWidth - 2 * splitterWidth)}
-          onChange={setOutputsWidth}
-          label="Width of the outputs"
-        />
+        {!outputsAway && (
+          <Splitter
+            between="columns"
+            value={outputsWidth}
+            min={panelMinWidth}
+            max={Math.max(panelMinWidth, viewportWidth - editorSpace - chartsMinWidth - splitterWidth)}
+            onChange={setOutputsWidth}
+            label="Width of the outputs"
+          />
+        )}
         <ChartsPanel
           charts={charts}
           chosen={chosenChart?.id ?? 0}
@@ -1058,27 +1137,35 @@ export function App() {
           onDownload={download}
           baseName={base}
         />
+        {narrow && (
+          <section className="panel events-panel" aria-label="Events">
+            <p className={`run-message ${status.tone}`}>{status.text}</p>
+            <div className="events-body">
+              <EventList result={result} />
+            </div>
+          </section>
+        )}
       </main>
-      <Splitter
-        between="rows"
-        value={logHeight}
-        min={logMinHeight}
-        max={Math.max(logMinHeight, viewportHeight - workMinHeight)}
-        onChange={setLogHeight}
-        label="Height of the events"
-      />
+      {!narrow && eventsOpen && (
+        <Splitter
+          between="rows"
+          value={logHeight}
+          min={logMinHeight}
+          max={Math.max(logMinHeight, viewportHeight - workMinHeight)}
+          onChange={setLogHeight}
+          label="Height of the events"
+        />
+      )}
       <footer className="bottom" style={{ "--log-height": `${logHeight}px` } as CSSProperties}>
         <RunBar
           engine={state}
-          engineError={engineError}
-          progress={progress}
-          result={result}
-          check={check}
-          onRun={() => startRun()}
+          status={status}
+          onRun={runByHand}
           onStop={() => handle?.stop()}
+          onStatus={narrow ? () => setTab("events") : undefined}
         />
         <DataFilesBar needs={needs} states={dataStates} />
-        <EventLog result={result} />
+        {!narrow && <EventLog result={result} open={eventsOpen} onToggle={setEventsOpen} />}
       </footer>
       {shareLink !== null && <ShareDialog link={shareLink} onClose={() => setShareLink(null)} />}
       {dropping && (

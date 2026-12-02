@@ -39,7 +39,13 @@ export function ProjectBar(props: Props) {
     <>
       <label className="project">
         <span>Project</span>
-        <select value={open} onChange={(e) => props.onOpen(e.target.value)} title={props.description} data-testid="project">
+        <select
+          value={open}
+          onChange={(e) => props.onOpen(e.target.value)}
+          title={props.description}
+          aria-label="Project"
+          data-testid="project"
+        >
           {own.length > 0 && (
             <optgroup label="Your projects">
               {own.map((p) => (

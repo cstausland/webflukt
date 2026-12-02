@@ -50,6 +50,11 @@ function faint(colour: string, alpha: number): string {
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
+/** The size of a plot in its element, in CSS pixels, never too small to draw. */
+function sizeOf(element: HTMLElement): { width: number; height: number } {
+  return { width: Math.max(element.clientWidth, 200), height: Math.max(element.clientHeight, 140) };
+}
+
 /** The width in CSS pixels that a vertical axis needs for its tick labels, with room around them. */
 function axisWidth(u: uPlot, values: string[] | null, axis: number): number {
   const longest = (values ?? []).reduce((a, v) => (v.length > a.length ? v : a), "");
@@ -245,7 +250,7 @@ export function ChartView(props: Props) {
       return;
     }
     plot.current?.u.destroy();
-    const size = () => ({ width: Math.max(element.clientWidth, 200), height: Math.max(element.clientHeight, 140) });
+    const size = () => sizeOf(element);
     const background = cssColour("--bg");
     const eventColour = cssColour("--event");
     const showReadout = (u: uPlot) => {
@@ -329,10 +334,18 @@ export function ChartView(props: Props) {
       element,
     );
     plot.current = { u, key: built.key };
-    const resize = new ResizeObserver(() => u.setSize(size()));
+  }, [built]);
+
+  // The plot follows the size of its element, whichever plot it is: one made anew, or one given
+  // new data.
+  const hosted = built !== null;
+  useEffect(() => {
+    const element = host.current;
+    if (!hosted || !element) return;
+    const resize = new ResizeObserver(() => plot.current?.u.setSize(sizeOf(element)));
     resize.observe(element);
     return () => resize.disconnect();
-  }, [built]);
+  }, [hosted]);
 
   useEffect(
     () => () => {

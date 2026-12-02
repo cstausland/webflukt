@@ -1,5 +1,6 @@
 import { useRef, type KeyboardEvent } from "react";
 import { isJson } from "../project/files";
+import { FoldButton } from "./Fold";
 import { Menu } from "./Menu";
 import { tabLabels, tabOrder } from "./tabs";
 
@@ -15,10 +16,12 @@ interface Props {
   onMain: (path: string) => void;
   onRename: (path: string) => void;
   onDelete: (path: string) => void;
+  /** Folds the panel away, on wide screens. */
+  onFold?: () => void;
 }
 
 /** The project's files as tabs above the editor, and what can be done with them. */
-export function FileTabs({ paths, main, shown, onShow, onNew, onAdd, onMain, onRename, onDelete }: Props) {
+export function FileTabs({ paths, main, shown, onShow, onNew, onAdd, onMain, onRename, onDelete, onFold }: Props) {
   const picker = useRef<HTMLInputElement>(null);
   const ordered = tabOrder(paths, main);
   const labels = tabLabels(paths);
@@ -78,6 +81,7 @@ export function FileTabs({ paths, main, shown, onShow, onNew, onAdd, onMain, onR
           { label: `Delete ${label}…`, disabled: !shown, onSelect: () => onDelete(shown) },
         ]}
       />
+      {onFold && <FoldButton panel="editor" onFold={onFold} />}
       <input
         ref={picker}
         type="file"

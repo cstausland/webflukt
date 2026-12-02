@@ -4,17 +4,13 @@ import { formatMs, formatNumber } from "./format";
 /** "fetching": a run waits for the data files its configuration names. */
 export type EngineState = "loading" | "ready" | "fetching" | "running" | "broken";
 
-interface Props {
-  engine: EngineState;
-  engineError: string;
-  progress: Progress | null;
-  result: RunResult | null;
-  check: CheckResult | null;
-  onRun: () => void;
-  onStop: () => void;
+/** What the run is doing or did, in a sentence or two. */
+export interface RunStatus {
+  text: string;
+  tone: "ok" | "bad" | "plain";
 }
 
-function resultText(result: RunResult): { text: string; tone: "ok" | "bad" | "plain" } {
+function resultText(result: RunResult): RunStatus {
   const s = result.statistics;
   const figures = s
     ? `${formatNumber(s.steps, 0)} steps, ${formatNumber(s.evaluations, 0)} evaluations, set up in ${formatMs(result.setupMs)}`
@@ -34,21 +30,43 @@ function resultText(result: RunResult): { text: string; tone: "ok" | "bad" | "pl
   }
 }
 
-/** Run and Stop, and what the run is doing or did. */
-export function RunBar({ engine, engineError, progress, result, check, onRun, onStop }: Props) {
-  let status: { text: string; tone: "ok" | "bad" | "plain" };
-  if (engine === "loading") status = { text: "Loading Flukt…", tone: "plain" };
-  else if (engine === "broken") status = { text: `Flukt could not start: ${engineError}`, tone: "bad" };
-  else if (engine === "fetching") status = { text: "Fetching the data files the configuration names…", tone: "plain" };
-  else if (engine === "running") {
-    status = {
+export function runStatus(
+  engine: EngineState,
+  engineError: string,
+  progress: Progress | null,
+  result: RunResult | null,
+  check: CheckResult | null,
+): RunStatus {
+  if (engine === "loading") return { text: "Loading Flukt…", tone: "plain" };
+  if (engine === "broken") return { text: `Flukt could not start: ${engineError}`, tone: "bad" };
+  if (engine === "fetching") return { text: "Fetching the data files the configuration names…", tone: "plain" };
+  if (engine === "running") {
+    return {
       text: progress ? `Running: ${formatNumber(progress.time)} s${progress.phase ? `, phase ${progress.phase}` : ""}` : "Running…",
       tone: "plain",
     };
-  } else if (check && !check.ok) status = { text: `Cannot run: ${check.error}`, tone: "bad" };
-  else if (result) status = resultText(result);
-  else status = { text: "Ready. Run with the button or Ctrl+Enter.", tone: "plain" };
+  }
+  if (check && !check.ok) return { text: `Cannot run: ${check.error}`, tone: "bad" };
+  if (result) return resultText(result);
+  return { text: "Ready. Run with the button or Ctrl+Enter.", tone: "plain" };
+}
 
+interface Props {
+  engine: EngineState;
+  status: RunStatus;
+  onRun: () => void;
+  onStop: () => void;
+  /** On narrow screens, where the status is one line: shows all of it, with the events. */
+  onStatus?: () => void;
+}
+
+/** Run and Stop, and what the run is doing or did. */
+export function RunBar({ engine, status, onRun, onStop, onStatus }: Props) {
+  const message = (
+    <output className={`status ${status.tone}`} aria-live="polite" data-testid="status">
+      {status.text}
+    </output>
+  );
   return (
     <div className="runbar">
       <button type="button" className="primary" onClick={onRun} disabled={engine !== "ready"}>
@@ -57,9 +75,20 @@ export function RunBar({ engine, engineError, progress, result, check, onRun, on
       <button type="button" onClick={onStop} disabled={engine !== "running"}>
         ■ Stop
       </button>
-      <output className={`status ${status.tone}`} aria-live="polite" data-testid="status">
-        {status.text}
-      </output>
+      {onStatus ? (
+        // Named for what it does; the message inside is still read out as it changes.
+        <button
+          type="button"
+          className="status-button"
+          onClick={onStatus}
+          aria-label="Show the whole message and the events"
+          title="Show the whole message and the events"
+        >
+          {message}
+        </button>
+      ) : (
+        message
+      )}
     </div>
   );
 }

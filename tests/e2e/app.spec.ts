@@ -141,6 +141,9 @@ for (const example of list.examples) {
     await expect(plot.locator("canvas")).toBeVisible();
     expect(Number(await plot.getAttribute("data-rows"))).toBeGreaterThan(10);
     await expect(plot).toHaveAttribute("aria-label", new RegExp(`^${example.y.replace(/\./g, "\\.")}`));
+    // The events are one line under the run bar until opened.
+    await expect(page.locator(".log-body")).toBeHidden();
+    await page.locator(".log summary").click();
     await expect(page.getByTestId("events").locator("tbody tr").first()).toBeVisible();
   });
 }
@@ -277,14 +280,16 @@ test("the panels are resized by dragging the bars between them, or with the arro
   await drag("Width of the configuration", -80, 0);
   near(await width("Configuration"), editor - 80);
 
-  // Dragging the bar above the events up makes them taller.
+  // Dragging the bar above the events up makes them taller, once they are open.
+  await expect(page.getByRole("separator", { name: "Height of the events" })).toHaveCount(0);
+  await page.locator(".log summary").click();
   const log = await logHeight();
   await drag("Height of the events", 0, -60);
   near(await logHeight(), log + 60);
   await page.getByRole("separator", { name: "Height of the events" }).press("ArrowDown");
   near(await logHeight(), log + 36);
 
-  // The sizes are kept for the next visit.
+  // The sizes are kept for the next visit, and the events stay open.
   const sizes = [await width("Outputs"), await width("Configuration"), await logHeight()];
   await page.waitForTimeout(600);
   await page.reload();
@@ -292,6 +297,84 @@ test("the panels are resized by dragging the bars between them, or with the arro
   near(await width("Outputs"), sizes[0]!);
   near(await width("Configuration"), sizes[1]!);
   near(await logHeight(), sizes[2]!);
+});
+
+test("the configuration and the outputs fold away to strips that bring them back, and the charts take the room", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await open(page);
+  await run(page);
+  const region = (name: string) => page.getByRole("region", { name, exact: true });
+  const plotWidth = async () => (await chart(page).locator(".chart canvas").boundingBox())!.width;
+  const before = await plotWidth();
+
+  await page.getByRole("button", { name: "Hide the Configuration panel" }).click();
+  await expect(region("Configuration")).toBeHidden();
+  // The focus goes to the strip left in the panel's place.
+  await expect(page.getByRole("button", { name: "Show the Configuration panel" })).toBeFocused();
+  await page.getByRole("button", { name: "Hide the Outputs panel" }).click();
+  await expect(region("Outputs")).toBeHidden();
+  await expect(page.getByRole("separator", { name: "Width of the configuration" })).toHaveCount(0);
+  // The plot grows with its chart, after a run as well as before one.
+  await expect.poll(plotWidth).toBeGreaterThan(before + 600);
+
+  // The editor keeps its text while folded.
+  await page.getByRole("button", { name: "Show the Configuration panel" }).press("Enter");
+  await expect(region("Configuration")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Hide the Configuration panel" })).toBeFocused();
+  await expect(editorText(page)).toContainText("format_version");
+  await page.getByRole("button", { name: "Hide the Configuration panel" }).click();
+
+  // Folded panels stay folded for the next visit.
+  await page.waitForTimeout(600);
+  await page.reload();
+  await expect(page.getByTestId("version")).toContainText("Flukt");
+  await expect(region("Configuration")).toBeHidden();
+  await expect(region("Outputs")).toBeHidden();
+  await page.getByRole("button", { name: "Show the Outputs panel" }).click();
+  await expect(region("Outputs")).toBeVisible();
+  await expect(region("Configuration")).toBeHidden();
+});
+
+test("on a phone, one panel at a time: Run shows the charts, the status the events, and the ⋯ menu the licences", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  await open(page);
+  const tabs = page.getByRole("navigation", { name: "Panels" }).getByRole("button");
+  const tab = (name: string) => tabs.filter({ hasText: name });
+  await expect(tabs).toHaveText(["Configuration", "Outputs", "Charts", "Events"]);
+  // The bars around the panel are small, and nothing is wider than the screen.
+  expect((await page.locator(".top").boundingBox())!.height).toBeLessThan(60);
+  expect((await page.locator(".work").boundingBox())!.height).toBeGreaterThan(450);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  // Nothing folds on a phone.
+  await expect(page.getByRole("button", { name: "Hide the Configuration panel" })).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(status(page)).toContainText("Finished", { timeout: 45_000 });
+  await expect(tab("Charts")).toHaveAttribute("aria-pressed", "true");
+  await expect(chart(page).locator(".chart canvas")).toBeVisible();
+  expect((await chart(page).locator(".chart").boundingBox())!.height).toBeGreaterThan(300);
+
+  // The status is one line; it opens the whole message with the events.
+  await status(page).click();
+  await expect(tab("Events")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("region", { name: "Events" })).toContainText("Finished at");
+  await expect(page.getByTestId("events").locator("tbody tr").first()).toBeVisible();
+
+  // The licences and Flukt's version are in the ⋯ menu.
+  await page.getByTestId("more-menu").locator("summary").click();
+  await expect(page.getByRole("menuitem", { name: "Licences" })).toBeVisible();
+  await expect(page.getByTestId("version")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // A configuration that cannot run stays in view.
+  await tab("Configuration").click();
+  await replaceText(page, '{ "format_version": 1, "setup": { "stop": "geo.altitud < 0" } }');
+  await expect(status(page)).toContainText("Cannot run:");
+  await page.getByRole("button", { name: "Run" }).click();
+  await expect(status(page)).toContainText("Cannot run:");
+  // What does not happen needs a moment to not happen.
+  await page.waitForTimeout(1000);
+  await expect(tab("Configuration")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("Stop ends a long run, and the next run goes on as usual", async ({ page }) => {
@@ -539,10 +622,11 @@ test("hosted data files a configuration names come from the site, and from the b
   await page.waitForTimeout(800);
   await page.reload();
   await expect(bar.getByRole("listitem")).toHaveCount(2);
-  await expect(bar.getByRole("listitem").filter({ hasText: "de440s.bsp" })).toContainText("✓ WebFlukt's copy");
+  // Playwright's WebKit forgets its cache on a reload in the temporary profiles that tests use, so
+  // it fetches the files again, which takes as long as the first time; with a profile that lasts,
+  // as Safari's does, it keeps the files as the other browsers do.
+  await expect(bar.getByRole("listitem").filter({ hasText: "de440s.bsp" })).toContainText("✓ WebFlukt's copy", { timeout: 45_000 });
   await run(page);
-  // Playwright's WebKit forgets its cache on a reload in the temporary profiles that tests use;
-  // with a profile that lasts, as Safari's does, it keeps the files as the other browsers do.
   if (browserName !== "webkit") expect(fetched).toHaveLength(2);
 });
 

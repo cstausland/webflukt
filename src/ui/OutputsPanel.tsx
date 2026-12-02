@@ -1,5 +1,6 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import type { VariableInfo } from "../engine/types";
+import { FoldButton } from "./Fold";
 import { grouped, type Part } from "./variables";
 
 interface Props {
@@ -14,6 +15,9 @@ interface Props {
   onToggle: (name: string) => void;
   /** Writes the app's recorder into the configuration; null when there is nothing to write. */
   onCopyRecorder: (() => void) | null;
+  /** Whether the panel is folded away, and what folds it, on wide screens. */
+  hidden?: boolean;
+  onFold?: () => void;
 }
 
 function matches(part: Part, words: string[]): boolean {
@@ -23,7 +27,7 @@ function matches(part: Part, words: string[]): boolean {
 
 /** Every variable of the model, grouped, to tick for plotting (design note, section 4.2). */
 export function OutputsPanel({
-  variables, ofModel, recordedByConfiguration, ticked, chartName, onToggle, onCopyRecorder,
+  variables, ofModel, recordedByConfiguration, ticked, chartName, onToggle, onCopyRecorder, hidden, onFold,
 }: Props) {
   const [filter, setFilter] = useState("");
   const deferred = useDeferredValue(filter);
@@ -34,10 +38,11 @@ export function OutputsPanel({
     .filter((g) => g.parts.length > 0);
 
   return (
-    <section className="panel outputs" aria-label="Outputs">
+    <section className="panel outputs" aria-label="Outputs" hidden={hidden}>
       <div className="outputs-head">
         <h2>Outputs</h2>
         <span className="muted">ticked: plotted on {chartName}</span>
+        {onFold && <FoldButton panel="outputs" onFold={onFold} />}
       </div>
       <input
         type="search"
