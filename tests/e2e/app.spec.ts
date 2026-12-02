@@ -594,7 +594,9 @@ test("a project saved as a zip file opens again as a project of its own, and run
   await open(page, "f16_circle.jsonc");
   const count = manifest.examples["f16_circle.jsonc"]!.length;
   const [download] = await Promise.all([page.waitForEvent("download"), menu(page, "project-menu", "Save as a zip file")]);
-  expect(download.suggestedFilename()).toBe("NASA F-16 circling the North Pole.zip");
+  // Playwright's WebKit on Linux gives a download underscores for its spaces; the others, and
+  // Safari, keep the name as the page gives it.
+  expect(download.suggestedFilename().replace(/_/g, " ")).toBe("NASA F-16 circling the North Pole.zip");
   await page.getByTestId("open-zip").setInputFiles({
     name: download.suggestedFilename(),
     mimeType: "application/zip",
