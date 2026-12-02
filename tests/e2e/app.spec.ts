@@ -131,6 +131,10 @@ test("the page carries its security policy, and starts Flukt", async ({ page }) 
   const policy = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute("content");
   expect(policy).toContain("default-src 'self'");
   await expect(status(page)).toContainText("Ready");
+  // The page names its icon; without one, Chrome asks for /favicon.ico at the root of the domain,
+  // which is not the site's, and logs the 404 as an error.
+  const icon = await page.locator('link[rel="icon"]').getAttribute("href");
+  expect((await page.request.get(new URL(icon!, page.url()).href)).ok()).toBe(true);
 });
 
 for (const example of list.examples) {

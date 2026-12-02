@@ -15,6 +15,8 @@ export interface Licence {
   text: string | null;
   /** Further notices that come with it, such as those of code inside a package. */
   notices?: string;
+  /** The citation it asks for, if any. */
+  citation?: string;
 }
 
 export interface Licences {
@@ -36,6 +38,16 @@ interface PackageJson {
   homepage?: string;
   dependencies?: Record<string, string>;
 }
+
+/**
+ * The citations that the code and data from others in Flukt ask for, by their folder in Flukt's
+ * third_party. Flukt's list names IGRF's but does not give it. This is the reference that IAGA's
+ * and NOAA's IGRF pages give (checked 2 December 2026); neither gives one of IGRF-14's own.
+ */
+const citations: Record<string, string> = {
+  geomag:
+    "Alken, P., Thébault, E., Beggan, C. D., et al. (2021). International Geomagnetic Reference Field: the thirteenth generation. Earth, Planets and Space 73, 49 (https://doi.org/10.1186/s40623-020-01288-x); and the IGRF-14 release, IAGA Working Group V-MOD, 2024 (https://www.ncei.noaa.gov/products/international-geomagnetic-reference-field)",
+};
 
 const readJson = <T>(path: string) => JSON.parse(readFileSync(path, "utf8")) as T;
 
@@ -87,7 +99,7 @@ export function collectLicences(root: string): Licences {
   const manifest = readJson<{ flukt: { version: string; revision: string } }>(join(fluktFolder, "flukt.json"));
   const list = readJson<{
     flukt: { licence: string; file: string };
-    components: { name: string; version: string; source: string; licence: string; file: string | null }[];
+    components: { folder: string; name: string; version: string; source: string; licence: string; file: string | null }[];
   }>(join(fluktFolder, "licences", "licences.json"));
   const text = (file: string | null) =>
     file ? readFileSync(join(fluktFolder, "licences", file), "utf8").replace(/\r\n/g, "\n").trim() : null;
@@ -139,6 +151,7 @@ export function collectLicences(root: string): Licences {
       licence: c.licence,
       source: c.source.replace(/`/g, ""),
       text: text(c.file),
+      ...(citations[c.folder] ? { citation: citations[c.folder] } : {}),
     })),
     packages,
   };
@@ -159,6 +172,7 @@ function entry(l: Licence): string {
   return `<section id="${id}">
 <h3>${escape(l.name)}${l.version ? ` <span class="version">${escape(l.version)}</span>` : ""}</h3>
 <p><span class="licence">${escape(l.licence)}</span> · ${linked(l.source)}</p>
+${l.citation ? `<p class="citation">Cite: ${linked(l.citation)}</p>` : ""}
 ${l.text ? `<pre>${escape(l.text)}</pre>` : ""}
 ${l.notices ? `<details><summary>Notices of the code from others inside ${escape(l.name)}</summary><pre>${escape(l.notices)}</pre></details>` : ""}
 </section>`;
@@ -172,7 +186,8 @@ export function licencesPage(l: Licences, options: { noIndex?: boolean } = {}): 
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 ${options.noIndex ? '<meta name="robots" content="noindex, nofollow">\n' : ""}<title>WebFlukt licences</title>
 <style>
 :root { color-scheme: light dark; --bg: #fff; --text: #1d2330; --muted: #5b6475; --line: #d9dde4; --panel: #f6f7f9; --accent: #1f5fbf;
