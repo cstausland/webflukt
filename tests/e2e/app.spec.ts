@@ -2,14 +2,14 @@
 // on an error in the console, on content the security policy blocks, and on any request to
 // another address than the site's own.
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { expect, test as base, type Page } from "@playwright/test";
 
 const root = join(import.meta.dirname, "..", "..");
 const vendor = join(root, "vendor", "flukt");
 const readJson = <T>(path: string) => JSON.parse(readFileSync(path, "utf8")) as T;
-const manifest = readJson<{ flukt: { version: string; revision: string }; examples: Record<string, string[]> }>(
+const manifest = readJson<{ flukt: { version: string; revision: string }; examples: Record<string, string[]>; files: Record<string, string> }>(
   join(vendor, "flukt.json"),
 );
 const list = readJson<{ examples: { file: string; title: string; y: string }[] }>(join(root, "src", "project", "examples.json"));
@@ -450,9 +450,17 @@ test("a project saved as a zip file opens again as a project of its own, and run
   await run(page);
 });
 
-test("a folder opens as a project, with the configuration to run found among its files", async ({ page }) => {
+test("a folder opens as a project, with the configuration to run found among its files", async ({ page }, info) => {
+  // A copy written now: Playwright's WebKit on Windows cannot read picked files whose times fall on
+  // a whole second, as copies made by scripts/update-flukt.ts may.
+  const folder = info.outputPath("examples");
+  for (const path of Object.keys(manifest.files).filter((p) => p.startsWith("examples/"))) {
+    const to = join(folder, path.slice("examples/".length));
+    mkdirSync(dirname(to), { recursive: true });
+    writeFileSync(to, readFileSync(join(vendor, path)));
+  }
   await open(page);
-  await page.getByTestId("open-folder").setInputFiles(join(vendor, "examples"));
+  await page.getByTestId("open-folder").setInputFiles(folder);
   await expect(notice(page)).toContainText('as the project "examples". Run runs controlled_rocket.jsonc.');
   await expect(fileTabs(page)).toHaveCount(new Set(Object.values(manifest.examples).flat()).size);
   await run(page);

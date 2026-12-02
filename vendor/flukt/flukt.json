@@ -2,7 +2,7 @@
   "$comment": "Written by scripts/update-flukt.ts; do not edit.",
   "flukt": {
     "version": "0.1.0",
-    "revision": "c89071e83629"
+    "revision": "0e07a3cc9446"
   },
   "emscripten": "4.0.10",
   "examples": {
@@ -113,7 +113,7 @@
     "examples/vehicles/f16/vehicle.jsonc": "e09383e3a63e8a892b73b5fb9ec4f2e7e802da2073de16546b1a1c1e6161dd24",
     "flukt.d.ts": "164c49c1022d3f99e50f6f9cec7e522e0a53f8af0eb691036889d3d3df5af7a4",
     "flukt.js": "a4d4a8cdac3b977f51ea09998b349954a7e81d7211c2076eeafc7c2d2e52e49c",
-    "flukt.wasm": "9ca92e78908743a5be537cef9e51b2165698a7328c0e26106d226287108c33b2",
+    "flukt.wasm": "782b9cfd204d7b75011e9cd53b65c7964757bd71edfa9cefbe6c616793f35827",
     "licences/erfa.txt": "b1858f9a263f22c438a455a32945da51a31a0ae25a21055da13bb7ed57cc3b51",
     "licences/flukt.txt": "57ffb71df84d2111ac174e9e529075bbe74cc8d6973cca2dfecb697dc70e17df",
     "licences/json.txt": "46a65cffd1ea955132d95a8dd921640714a8d6b537d2e4e482d31145ae95b603",
