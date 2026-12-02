@@ -263,9 +263,9 @@ Flukt needs items 2 to 5 of section 7.
 - 3b (built): the hosted data files (section 6, question 8), with Flukt's item 7 of section 7.
 
 **Part 4: going public.** With Flukt and Rigg:
-- the checks of section 9.4;
-- the Pages workflow;
-- the preview at the real address (section 9.5);
+- the checks of section 9.4 (done on 2 December 2026);
+- the Pages workflow (built);
+- the preview at the real address (section 9.5), from version 0.1.0 on 2 December 2026 until 0.2.0, which ended it on 3 December;
 - then the announcement.
 
 **Later:**
