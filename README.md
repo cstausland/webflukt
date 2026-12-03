@@ -4,7 +4,7 @@ WebFlukt is [Flukt](https://github.com/cstausland/flukt) in the browser. You edi
 
 WebFlukt is a working name.
 
-**Status:** parts 1, 2 and 3 of the plan in [docs/design.md](docs/design.md) are built: the editor with Flukt's schemas, completion of variable names and errors marked where they are; the examples; Run and Stop; the Outputs panel; several charts with any x axis, units, earlier runs and events; downloads; projects of several files kept in the browser, zip files, folders and share links ([docs/share-links.md](docs/share-links.md)); Flukt's data files, hosted or added by the user; and the licences page. Part 4 has put it on GitHub Pages: version 0.2.0 is at https://cstausland.github.io/webflukt/. Where it does less than the design, [docs/simplifications.md](docs/simplifications.md) says so.
+**Status:** parts 1, 2 and 3 of the plan in [docs/design.md](docs/design.md) are built: the editor with Flukt's schemas, completion of variable names and errors marked where they are; the examples; Run and Stop; the Outputs panel; several charts with any x axis, units, earlier runs and events; downloads; projects of several files kept in the browser, zip files, folders and share links ([docs/share-links.md](docs/share-links.md)); Flukt's data files, hosted or added by the user; and the licences page. Part 4 has put it on GitHub Pages: version 0.2.1, with Flukt 0.2.0, is at https://cstausland.github.io/webflukt/. Where it does less than the design, [docs/simplifications.md](docs/simplifications.md) says so.
 
 **Licence:** MIT ([LICENSE](LICENSE)).
 
