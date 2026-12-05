@@ -986,7 +986,11 @@ export function App() {
   return (
     <div className="app">
       <header className="top">
-        <h1>WebFlukt</h1>
+        <h1>
+          {/* Flukt's mark, drawn for small sizes (Flukt's brand/mark/flukt-mark-color-small.svg). */}
+          <img className="mark" src={`${import.meta.env.BASE_URL}flukt-mark.svg`} alt="" />
+          WebFlukt
+        </h1>
         {import.meta.env.VITE_PREVIEW === "true" && (
           <span className="preview-badge" title="This site is being tried out before it is announced. Things may still change.">
             Preview

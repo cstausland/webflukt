@@ -128,8 +128,16 @@ button.primary:not(:disabled) {
 }
 
 .top h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   font-size: 1.05rem;
   margin: 0;
+}
+
+.top h1 .mark {
+  width: 1.4rem;
+  height: 1.4rem;
 }
 
 .top .project {

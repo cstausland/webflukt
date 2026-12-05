@@ -176,6 +176,8 @@ test("the licences page has every package the app is built from, and Flukt's par
   expect(page).toContain("<title>WebFlukt licences</title>");
   expect(page).toContain("default-src 'none'");
   expect(page).not.toMatch(/<script/i);
+  // The Flukt logo is Flukt's, outside its MIT licence.
+  expect(page).toContain("brand/README.md");
   // Texts are escaped: a licence's "<" never starts a tag.
   expect(licencesPage({ ...licences, packages: [{ name: "x", version: "1", licence: "MIT", source: "s", text: "<b>" }] })).toContain("&lt;b&gt;");
 });

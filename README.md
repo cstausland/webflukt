@@ -6,7 +6,7 @@ WebFlukt is a working name.
 
 **Status:** parts 1, 2 and 3 of the plan in [docs/design.md](docs/design.md) are built: the editor with Flukt's schemas, completion of variable names and errors marked where they are; the examples; Run and Stop; the Outputs panel; several charts with any x axis, units, earlier runs and events; downloads; projects of several files kept in the browser, zip files, folders and share links ([docs/share-links.md](docs/share-links.md)); Flukt's data files, hosted or added by the user; and the licences page. Part 4 has put it on GitHub Pages: version 0.2.1, with Flukt 0.2.0, is at https://cstausland.github.io/webflukt/. Where it does less than the design, [docs/simplifications.md](docs/simplifications.md) says so.
 
-**Licence:** MIT ([LICENSE](LICENSE)).
+**Licence:** MIT ([LICENSE](LICENSE)). The Flukt logo and icon in `public/` (`favicon.svg`, `flukt-mark.svg`) are Flukt's, copied from its `brand/` folder; they are not covered by this licence ([Flukt's brand/README.md](https://github.com/cstausland/flukt/blob/main/brand/README.md)).
 
 ## Publishing
 
@@ -43,6 +43,7 @@ The layout:
 | `src/ui/` | The editor, the chart and the rest of the page |
 | `src/project/` | Projects: the examples, files, the browser's store, zip files and share links |
 | `vendor/flukt/` | Flukt's built files and examples, with `flukt.json` recording their version and SHA-256 |
+| `public/` | The site's icon and Flukt's mark, from Flukt's `brand/` folder |
 | `public/data/` | The data files the site hosts: JPL's ephemerides and Moon orientation, the IERS's Earth orientation |
 | `scripts/` | `update-flukt.ts`, `update-data.ts`, and `licences.ts`, which makes the licences page |
 | `tests/unit/`, `tests/e2e/`, `tests/reference/` | Unit tests, browser tests, native Flukt's results |

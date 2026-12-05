@@ -214,6 +214,7 @@ summary { cursor: pointer; color: var(--muted); }
 ${entry(l.webflukt)}
 <h2>Flukt</h2>
 ${entry(l.flukt)}
+<p>The Flukt logo and icon that WebFlukt shows are Flukt's. Flukt's licence does not cover its name and logo: they may be used unaltered to refer to Flukt (<a href="https://github.com/cstausland/flukt/blob/main/brand/README.md">brand/README.md</a> in Flukt).</p>
 <p>Flukt in WebFlukt holds this code and data from others:</p>
 ${l.inFlukt.map(entry).join("\n")}
 <h2>Data files</h2>

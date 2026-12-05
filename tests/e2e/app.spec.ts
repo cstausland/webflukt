@@ -135,6 +135,11 @@ test("the page carries its security policy, and starts Flukt", async ({ page }) 
   // which is not the site's, and logs the 404 as an error.
   const icon = await page.locator('link[rel="icon"]').getAttribute("href");
   expect((await page.request.get(new URL(icon!, page.url()).href)).ok()).toBe(true);
+  // Flukt's mark beside the name, loaded from the site's own folder.
+  const mark = page.locator("header.top h1 img.mark");
+  await expect(mark).toBeVisible();
+  expect(await mark.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+  await expect(page.getByRole("heading", { level: 1, name: "WebFlukt", exact: true })).toBeVisible();
 });
 
 for (const example of list.examples) {
