@@ -42,9 +42,9 @@
       "hosted": {
         "publisher": "IERS Rapid Service/Prediction Centre (US Naval Observatory), as the IERS distributes it",
         "terms": "A copy taken when this version of WebFlukt was made; its predictions age until the next. A work of the US Government; the IERS publishes no terms of use for it.",
-        "size": 3780492,
-        "sha256": "341b52348ea8ce02ca137744a7072c60504fc27d69a2a57b02d891daaa8ccfe4",
-        "copied": "2026-12-03"
+        "size": 3781808,
+        "sha256": "e39100e6c73bfac1c56ec81cf08152f39bad973947b320a21edaa6ae38a7c4cb",
+        "copied": "2026-12-05"
       }
     },
     {
