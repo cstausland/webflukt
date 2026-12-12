@@ -171,10 +171,22 @@ test("Ctrl+Enter in the editor runs; ticking an output the run did not record ru
   await expect(page.locator(".run-chip.current")).toContainText("#2");
   await expect(chart(page).locator(".series-chip")).toHaveText([/geo\.altitude/, /aero\.mach/, /aero\.dynamic_pressure/]);
   await expect(chart(page).locator(".chart")).toHaveAttribute("aria-label", /aero\.dynamic_pressure/);
-  // The first run stays in the list, and can be pinned as a baseline.
-  const first = page.locator(".run-chip", { hasText: "#1" });
-  await first.getByRole("button", { name: "Pin" }).click();
-  await expect(first.getByRole("button")).toHaveAttribute("aria-pressed", "true");
+  // The first run is among the earlier runs, and not drawn until it is ticked.
+  const plot = chart(page).locator(".chart");
+  await expect(plot).toHaveAttribute("data-series", "3");
+  const earlier = page.getByTestId("earlier-runs");
+  await expect(earlier.locator("summary")).toHaveText("Earlier runs (1)");
+  await earlier.locator("summary").click();
+  const first = earlier.getByRole("menuitemcheckbox", { name: /^#1: finished at / });
+  await expect(first).toHaveAttribute("aria-checked", "false");
+  await first.click();
+  // Ticked, it is drawn faintly: the two outputs it recorded. The menu stays open.
+  await expect(first).toHaveAttribute("aria-checked", "true");
+  await expect(plot).toHaveAttribute("data-series", "5");
+  await earlier.getByRole("menuitem", { name: "Delete the earlier runs" }).click();
+  await expect(earlier).toHaveCount(0);
+  await expect(plot).toHaveAttribute("data-series", "3");
+  await expect(page.locator(".run-chip.current")).toContainText("#2");
 });
 
 test("the keyboard moves past the editor and through the menus", async ({ page }) => {

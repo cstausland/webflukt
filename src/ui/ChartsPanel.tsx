@@ -1,11 +1,9 @@
 import type { FluktEvent, RecordingFormat, UnitConversion } from "../engine/types";
 import { ChartView, type ChartSpec, type DrawnRun } from "./ChartView";
+import { formatNumber } from "./format";
 import { Menu } from "./Menu";
 import type { RunRecord } from "./series";
 import type { Part } from "./variables";
-
-/** How many earlier runs are drawn faintly behind the current one. */
-export const earlierRunsShown = 3;
 
 interface Props {
   charts: ChartSpec[];
@@ -21,7 +19,9 @@ interface Props {
   onAdd: () => void;
   onRemove: (id: number) => void;
   onUnit: (name: string, unit: string) => void;
-  onPin: (number: number) => void;
+  /** Ticks an earlier run to be drawn faintly, or unticks it. */
+  onShow: (number: number) => void;
+  onDeleteEarlier: () => void;
   /** The recorders of the last run that can be downloaded, or none. */
   downloads: string[];
   onDownload: (recorder: string, format: RecordingFormat) => void;
@@ -38,33 +38,35 @@ const formats: { format: RecordingFormat; label: string }[] = [
 /** The charts, the runs they show and the downloads (design note, section 4.3). */
 export function ChartsPanel(props: Props) {
   const { charts, chosen, history, downloads } = props;
+  const latest = history[history.length - 1];
+  const earlier = history.slice(0, -1).reverse();
   return (
     <section className="panel charts-panel" aria-label="Charts">
       <div className="charts-head">
-        {history.length > 0 && (
+        {latest && (
           <div className="runs" role="group" aria-label="Runs">
             <span className="muted">Runs</span>
-            {[...history].reverse().map((r, i) => (
-              <span key={r.number} className={`run-chip${i === 0 ? " current" : ""}`}>
-                <span title={r.result.message}>
-                  #{r.number}
-                  {i === 0 ? " (latest)" : ""}
-                </span>
-                {i > 0 && (
-                  <button
-                    type="button"
-                    aria-pressed={r.pinned}
-                    onClick={() => props.onPin(r.number)}
-                    title={r.pinned ? "Pinned as a baseline: drawn dashed. Click to unpin." : "Pin as a baseline, drawn dashed"}
-                  >
-                    {r.pinned ? "Pinned" : "Pin"}
-                  </button>
-                )}
-              </span>
-            ))}
-            <span className="muted hint">
-              faint: the {earlierRunsShown} runs before; dashed: pinned
+            <span className="run-chip current" title={latest.result.message}>
+              #{latest.number} (latest)
             </span>
+            {earlier.length > 0 && (
+              <Menu
+                label={`Earlier runs (${earlier.length})`}
+                align="left"
+                testId="earlier-runs"
+                title="Draw earlier runs faintly behind the latest, or delete them"
+                items={[
+                  ...earlier.map((r) => ({
+                    label: `#${r.number}: ${r.result.status} at ${formatNumber(r.result.time)} s`,
+                    title: r.result.message,
+                    checked: r.shown,
+                    onSelect: () => props.onShow(r.number),
+                  })),
+                  { label: "Delete the earlier runs", group: true, onSelect: props.onDeleteEarlier },
+                ]}
+                footer="Ticked runs are drawn faintly behind the latest, and kept until unticked. The others go after eight newer runs."
+              />
+            )}
           </div>
         )}
         <span className="spacer" />

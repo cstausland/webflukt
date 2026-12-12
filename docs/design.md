@@ -73,7 +73,7 @@ A narrow screen, such as a phone's, shows one panel at a time, picked with tabs:
 
 - Several charts, each with several series, and any variable on the x axis: altitude against downrange, not only against time.
 - Units chosen per variable for display (ft, km, degrees), converted with Flukt's own `convert`. The recordings themselves stay in SI.
-- **Earlier runs behind the current one.** The last few runs stay on the chart, drawn faintly, so the effect of a change shows at once. A run can be pinned as a baseline.
+- **Earlier runs behind the current one.** The charts draw the latest run. The runs before it are listed in an Earlier runs menu beside it. Ticking one draws it faintly behind the latest, so the effect of a change shows at once, and keeps it until it is unticked. The others go after eight newer runs, and the menu deletes them all. None is drawn until ticked: the user decided this on 12 December 2026, so that the charts start uncluttered. Ticking replaced pinning, which drew a run dashed as a baseline.
 - Phase changes and events as vertical lines, and the values under the cursor.
 - Any recording can be downloaded as JSON, CSV, Parquet or MAT, and a chart as a PNG image.
 

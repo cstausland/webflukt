@@ -20,7 +20,7 @@ import {
 import { maxLinkLength, shareHash, sharedIn } from "../project/share";
 import { openStore, type ProjectStore } from "../project/store";
 import { isZip, unzipFiles, zipProject } from "../project/zip";
-import { ChartsPanel, earlierRunsShown } from "./ChartsPanel";
+import { ChartsPanel } from "./ChartsPanel";
 import type { ChartSpec, DrawnRun } from "./ChartView";
 import { DataFilesBar, type DataState } from "./DataFilesBar";
 import { Editor, type Problem } from "./Editor";
@@ -57,7 +57,7 @@ const workMinHeight = 260;
 /** Below this width, a first visit starts with the Outputs panel folded, so that the chart has
  *  room beside the configuration: three columns in 900 to 1200 px leave it about 280 px. */
 const outputsFoldedBelow = 1200;
-/** How many unpinned runs the list of runs keeps. */
+/** How many runs the list of runs keeps, besides those ticked to be drawn. */
 const runsKept = 8;
 /** Files longer than this, in characters, are given to Flukt but not shown in the editor. */
 const maxEditorLength = 4_000_000;
@@ -84,11 +84,11 @@ function save(data: BlobPart, type: string, name: string): void {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/** The runs list with a new run: pinned runs stay, and the latest few unpinned ones. */
+/** The runs list with a new run: the runs ticked to be drawn stay, and the latest few others. */
 function withRun(history: RunRecord[], run: RunRecord): RunRecord[] {
   const all = [...history, run];
-  const unpinned = all.filter((r) => !r.pinned);
-  const dropped = new Set(unpinned.slice(0, Math.max(0, unpinned.length - runsKept)).map((r) => r.number));
+  const others = all.filter((r) => !r.shown);
+  const dropped = new Set(others.slice(0, Math.max(0, others.length - runsKept)).map((r) => r.number));
   return all.filter((r) => !dropped.has(r.number));
 }
 
@@ -383,7 +383,7 @@ export function App() {
         setCheck(null);
         if (r.status !== "invalid") {
           const number = ++runCount.current;
-          setHistory((list) => withRun(list, { number, result: r, pinned: false }));
+          setHistory((list) => withRun(list, { number, result: r, shown: false }));
           setKept(number);
           if (r.variables.length > 0) setVariables(r.variables);
         }
@@ -919,17 +919,16 @@ export function App() {
     if (chosen === id && rest[0]) setChosen(rest[0].id);
   };
 
-  // The runs a chart draws: the one going on, or the latest; the few before it faintly; pinned
-  // ones dashed.
+  // The runs a chart draws: the one going on, or the latest; and faintly, the earlier runs ticked
+  // in the list, the latest of them first.
   const drawn = useMemo((): DrawnRun[] => {
     const out: DrawnRun[] = [];
     if (live) out.push({ data: live, kind: "current", label: "running" });
     else if (latest) out.push({ data: latest.result, kind: "current", label: `#${latest.number}` });
     const before = live ? history : history.slice(0, -1);
-    const pinned = before.filter((r) => r.pinned);
-    const earlier = before.filter((r) => !r.pinned).slice(-earlierRunsShown);
-    for (const r of [...earlier].reverse()) out.push({ data: r.result, kind: "earlier", label: `#${r.number}` });
-    for (const r of pinned) out.push({ data: r.result, kind: "pinned", label: `#${r.number}, pinned` });
+    for (const r of before.filter((r) => r.shown).reverse()) {
+      out.push({ data: r.result, kind: "earlier", label: `#${r.number}` });
+    }
     return out;
   }, [live, latest, history]);
 
@@ -959,8 +958,11 @@ export function App() {
     [conversions],
   );
 
-  const pin = (number: number) =>
-    setHistory((list) => list.map((r) => (r.number === number ? { ...r, pinned: !r.pinned } : r)));
+  /** Ticks an earlier run to be drawn, or unticks it. */
+  const toggleShown = (number: number) =>
+    setHistory((list) => list.map((r) => (r.number === number ? { ...r, shown: !r.shown } : r)));
+  /** Deletes the runs before the latest. */
+  const deleteEarlier = () => setHistory((list) => list.slice(-1));
 
   const base = baseName(main).replace(/\.jsonc?$/i, "") || "webflukt";
   const download = (recorder: string, format: RecordingFormat) => {
@@ -1191,7 +1193,8 @@ export function App() {
           onAdd={addChart}
           onRemove={removeChart}
           onUnit={(name, unit) => setUnits((all) => ({ ...all, [name]: unit }))}
-          onPin={pin}
+          onShow={toggleShown}
+          onDeleteEarlier={deleteEarlier}
           downloads={downloads}
           onDownload={download}
           baseName={base}

@@ -14,10 +14,10 @@ export interface ChartSpec {
   ys: string[];
 }
 
-/** A run to draw: the current one fully, earlier ones faintly, pinned ones dashed. */
+/** A run to draw: the current one fully, earlier ones faintly. */
 export interface DrawnRun {
   data: RunData;
-  kind: "current" | "earlier" | "pinned";
+  kind: "current" | "earlier";
   label: string;
 }
 
@@ -157,7 +157,6 @@ export function ChartView(props: Props) {
           label: run.kind === "current" ? y : `${y} (${run.label})`,
           stroke: run.kind === "earlier" ? faint(colour, 0.35) : colour,
           width: run.kind === "current" ? 1.75 : 1.25,
-          ...(run.kind === "pinned" && { dash: [6, 4] }),
           points: { show: false },
           facets: [
             { scale: "x", auto: true },
@@ -449,6 +448,7 @@ export function ChartView(props: Props) {
             role="img"
             aria-label={`${(built.options.axes ?? []).slice(1).map((a) => a.label).join("; ")} against ${String(built.options.axes?.[0]?.label ?? "")}`}
             data-rows={built.readout[0]?.xs.length ?? 0}
+            data-series={(built.options.series?.length ?? 1) - 1}
           />
           <output className="readout" ref={readoutRef} aria-live="off" />
           {runs.length === 0 && <p className="note">Run the configuration to plot these.</p>}

@@ -28,13 +28,13 @@ The step counts differ slightly, for example 486 steps in the browser and 491 na
 
 ## 2. Only the latest run's recordings can be downloaded
 
-**What.** The design note (section 4.3) says any recording can be downloaded as JSON, CSV, Parquet or MAT. The Download menu offers the recordings of the latest run only, not those of the earlier runs that the charts still draw.
+**What.** The design note (section 4.3) says any recording can be downloaded as JSON, CSV, Parquet or MAT. The Download menu offers the recordings of the latest run only, not those of the earlier runs that the charts can still draw.
 
 **How large.** To download an earlier run, run it again: the same configuration gives the same results.
 
 **Why.** Flukt writes the four formats itself, so the worker keeps the latest run's simulation for them. Keeping every earlier run's simulation in the worker would take memory for something rarely needed.
 
-**What would remove it.** Keeping the simulations of pinned runs as well, or writing the formats from the recordings the page already holds.
+**What would remove it.** Keeping the simulations of the ticked earlier runs as well, or writing the formats from the recordings the page already holds.
 
 ## 3. Files that are not text are kept, but Flukt in the browser does not read them (removed)
 

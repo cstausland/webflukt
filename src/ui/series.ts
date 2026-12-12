@@ -118,5 +118,6 @@ export interface RunRecord {
   /** Counted from 1 since the example was opened. */
   number: number;
   result: RunResult;
-  pinned: boolean;
+  /** Ticked in the list of earlier runs: drawn faintly behind the latest run, and kept. */
+  shown: boolean;
 }

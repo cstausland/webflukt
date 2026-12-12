@@ -557,34 +557,39 @@ h2 {
 }
 
 .run-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--accent);
   border-radius: 999px;
-  padding: 0.05rem 0.2rem 0.05rem 0.55rem;
+  padding: 0.05rem 0.55rem;
   font-size: 0.9em;
 }
 
-.run-chip.current {
-  border-color: var(--accent);
-  padding-right: 0.55rem;
+.runs .menu summary {
+  padding: 0.15rem 0.6rem;
+  font-size: 0.9em;
 }
 
-.run-chip button {
-  padding: 0 0.4rem;
-  font-size: 0.85em;
-  border-radius: 999px;
+/* The list of earlier runs is narrow; its note wraps. */
+.runs .menu-items {
+  width: 19rem;
 }
 
-.run-chip button[aria-pressed="true"] {
+/* The box of an item ticked on and off. */
+.menu-items .tick {
+  display: inline-block;
+  width: 1.1em;
+  height: 1.1em;
+  margin-right: 0.5em;
+  border: 1px solid var(--muted);
+  border-radius: 3px;
+  line-height: 1.05;
+  text-align: center;
+  vertical-align: -0.2em;
+}
+
+.menu-items [aria-checked="true"] .tick {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--accent-text);
-}
-
-.runs .hint {
-  font-size: 0.8em;
 }
 
 .menu {
@@ -1007,10 +1012,6 @@ h2 {
 
   .charts-panel {
     padding: 0.4rem 0.5rem;
-  }
-
-  .runs .hint {
-    display: none;
   }
 
   .chart-toolbar select {

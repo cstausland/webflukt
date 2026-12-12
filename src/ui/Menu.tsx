@@ -9,6 +9,8 @@ export interface MenuItem {
   /** A line above the item, to group the items. */
   group?: boolean;
   title?: string;
+  /** For an item ticked on and off: whether it is ticked. The menu stays open as it changes. */
+  checked?: boolean;
 }
 
 interface Props {
@@ -25,7 +27,7 @@ interface Props {
 }
 
 /** A button that opens a list of actions. Tab or the arrow keys move through them. It closes
- *  once one is chosen, on Escape, and on a click elsewhere. */
+ *  once one is chosen, except for items ticked on and off, on Escape, and on a click elsewhere. */
 export function Menu({ label, items, align = "right", title, name, footer, testId }: Props) {
   const menu = useRef<HTMLDetailsElement>(null);
 
@@ -45,7 +47,7 @@ export function Menu({ label, items, align = "right", title, name, footer, testI
       // The arrow keys, Home and End move through the items, as in a menu; Tab does too.
       if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
       if (!(document.activeElement instanceof Node && m.contains(document.activeElement))) return;
-      const items = [...m.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)')];
+      const items = [...m.querySelectorAll<HTMLElement>('[role^="menuitem"]:not(:disabled)')];
       if (items.length === 0) return;
       e.preventDefault();
       const at = items.indexOf(document.activeElement as HTMLElement);
@@ -93,15 +95,21 @@ export function Menu({ label, items, align = "right", title, name, footer, testI
             <button
               key={item.label}
               type="button"
-              role="menuitem"
+              role={item.checked === undefined ? "menuitem" : "menuitemcheckbox"}
+              aria-checked={item.checked}
               className={item.group ? "group" : undefined}
               disabled={item.disabled}
               title={item.title}
               onClick={() => {
-                closed();
+                if (item.checked === undefined) closed();
                 item.onSelect?.();
               }}
             >
+              {item.checked !== undefined && (
+                <span className="tick" aria-hidden="true">
+                  {item.checked ? "✓" : ""}
+                </span>
+              )}
               {item.label}
             </button>
           ),
