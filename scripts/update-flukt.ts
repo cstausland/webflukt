@@ -106,7 +106,7 @@ function emscriptenVersion(web: string): string {
  * The folders of Flukt's third_party/ whose code or data the WebAssembly build contains. The
  * others are left out of it: doctest (Flukt's tests) and fmi (the FMU export).
  */
-const thirdPartyInBuild = ["json", "lua", "erfa", "nrlmsise00", "geomag", "naif"];
+const thirdPartyInBuild = ["json", "lua", "erfa", "nrlmsise00", "geomag", "naif", "geographiclib"];
 
 /**
  * Flukt's licence and those of the code and data from others in its WebAssembly build, for the

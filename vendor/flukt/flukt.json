@@ -1,8 +1,8 @@
 {
   "$comment": "Written by scripts/update-flukt.ts; do not edit.",
   "flukt": {
-    "version": "0.2.0",
-    "revision": "4a2bdd9bdb74"
+    "version": "0.3.0",
+    "revision": "c038a80385a1"
   },
   "emscripten": "4.0.10",
   "examples": {
@@ -87,7 +87,7 @@
     "examples/f16_circle.jsonc": "0f70762ea5bcef0019f35e878fc98af226a18c4e4164a591a4915096744d61a1",
     "examples/five_phase_rocket.jsonc": "e8cd150c13acf6d271e199a5cc312a66b152e80ab33e476ad0961f270c715a95",
     "examples/flat_earth_rocket.jsonc": "7ae0794010123a025a4b3f2b472c2793fea6f4b3e9156f7aef55ae7b46bba63b",
-    "examples/launch_to_orbit.jsonc": "4e383fb574c93cebff36782d3b33a2804169607a15a925732a047abfd5390852",
+    "examples/launch_to_orbit.jsonc": "38b3946bc70cb612e57bff604c6d8750f96df4f1e6ec8c127e68e485ae340585",
     "examples/lua/recovery.lua": "e6167b45f0facc1296407bfe015b2dadbaffdc5420b1481659e290665d54b4ef",
     "examples/lua_recovery.jsonc": "87901696f19d8dbc3188d36cd2f39bad6e828c0c35f61f7399905f5f87f12937",
     "examples/lunar_orbit.jsonc": "3138ab5bf119bd1997d3beb23933efc048fa61d850319c89b883595cea7498e7",
@@ -113,14 +113,15 @@
     "examples/vehicles/f16/vehicle.jsonc": "e09383e3a63e8a892b73b5fb9ec4f2e7e802da2073de16546b1a1c1e6161dd24",
     "flukt.d.ts": "164c49c1022d3f99e50f6f9cec7e522e0a53f8af0eb691036889d3d3df5af7a4",
     "flukt.js": "a4d4a8cdac3b977f51ea09998b349954a7e81d7211c2076eeafc7c2d2e52e49c",
-    "flukt.wasm": "dea2ef317e14c1daaf6be1f7ff26b2ad5fe6ba121b91e6699f24411c70db688c",
+    "flukt.wasm": "8cb59d1115d1a8d3bfa3b861100ae4e123e3d0e8978b2d8fb10aeccd8de6656a",
     "licences/erfa.txt": "b1858f9a263f22c438a455a32945da51a31a0ae25a21055da13bb7ed57cc3b51",
     "licences/flukt.txt": "57ffb71df84d2111ac174e9e529075bbe74cc8d6973cca2dfecb697dc70e17df",
+    "licences/geographiclib.txt": "44e8d5e992a01915a3522d48296b8a684df5641e8162be44431c9911b9e9f32b",
     "licences/json.txt": "46a65cffd1ea955132d95a8dd921640714a8d6b537d2e4e482d31145ae95b603",
-    "licences/licences.json": "9d2326f34ddaeb99bf94e36a9dc9bef187ca4151734fe40d4499c39be25ef162",
+    "licences/licences.json": "76b3b15f1199073c5148473aa2edbd795e686430d17ded9d934f3ca7390e53ac",
     "licences/lua.txt": "d1f51991ae78b089d96ed969246ddaa2b95fccda29a567b4235dfbd3335b81f3",
-    "schema/flukt-group.schema.json": "9bd9b7c7250273ddc1e3ce97bf8e6545e0b343392f2fd3dcd0ae3c917546e356",
-    "schema/flukt-vehicle.schema.json": "a892ec57c7e13184e7bcda8088d2348709580a59e66d7f3075113a7ee29ca363",
-    "schema/flukt.schema.json": "8c157e82bfcb92e72682debf022359bcc168e89d99e7a015cfe8992f1c013627"
+    "schema/flukt-group.schema.json": "0b5fea7247e27928e9dffabfed3f42c92791350d0122779e507d86eb5fa79802",
+    "schema/flukt-vehicle.schema.json": "6f1aa6c82fbd6a361316823fb47f70838c9481bc7e5557ce7568a042ab7d46dd",
+    "schema/flukt.schema.json": "9c2291fc8c7dd0141a474a2e5a0ef2ac1e0223c9d11bd6e37766f0f68083f747"
   }
 }

@@ -189,7 +189,7 @@ On this computer, with `npm run preview`:
 - **A phone or tablet on the same Wi-Fi.** `npm run preview -- --host` prints an address to open there; Windows asks to let Node.js through its firewall. Over a plain `http://` address the browser blocks some features, such as copying to the clipboard. They work on `localhost` and on the real `https://` site. Safari on an iPhone, iPad or Mac is worth one look, since Playwright's WebKit is close to Safari but not the same.
 - **The licences page** lists:
   - Flukt;
-  - the third-party code inside Flukt: nlohmann/json, Lua, ERFA, NRLMSISE-00, the IGRF and WMM coefficients and NAIF's constants;
+  - the third-party code inside Flukt: nlohmann/json, Lua, ERFA, NRLMSISE-00, the IGRF and WMM coefficients, NAIF's constants and GeographicLib's geodesics;
   - the app's own libraries: React, Monaco, uPlot and the rest;
   - the hosted data files.
 

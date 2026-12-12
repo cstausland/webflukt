@@ -52,6 +52,14 @@
       "source": "https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/",
       "licence": "Public domain (NASA/JPL)",
       "file": null
+    },
+    {
+      "folder": "geographiclib",
+      "name": "GeographicLib's geodesics in C (Charles Karney): `geodesic.c` and `geodesic.h`",
+      "version": "2.2",
+      "source": "https://github.com/geographiclib/geographiclib-c/archive/refs/tags/v2.2.tar.gz (SHA-256 801cab95f6e326bbfe4afab0fc3d4b84ee6dcc4997e483ee125c27aa0864e506)",
+      "licence": "MIT",
+      "file": "geographiclib.txt"
     }
   ]
 }
