@@ -122,10 +122,10 @@ function includesOf(config: Record<string, unknown>): string[] {
 }
 
 /**
- * The file that Run runs, guessed for files from elsewhere: a configuration (a JSON file with
- * "format_version" and no "kind") that no other configuration includes, the one nearest the top,
- * then the first by name. Without one, the first JSON file, else the first file. Null without
- * files.
+ * The file that Run runs, guessed for files from elsewhere or left without it: a configuration (a
+ * JSON file with "format_version" and no "kind") that no other configuration includes, the one
+ * nearest the top, then the first by name. Null without a configuration: a data file, a script, a
+ * vehicle or a file that is not one yet runs only when the user chooses it.
  */
 export function guessMain(files: Files): string | null {
   const paths = Object.keys(files).sort();
@@ -148,7 +148,7 @@ export function guessMain(files: Files): string | null {
     .map((c) => c.path)
     .filter((p) => !included.has(p))
     .sort((a, b) => depth(a) - depth(b) || (a < b ? -1 : a > b ? 1 : 0));
-  return runnable[0] ?? configs[0]?.path ?? paths.find(isJson) ?? paths[0] ?? null;
+  return runnable[0] ?? configs[0]?.path ?? null;
 }
 
 /** What a folder or zip file may bring into a project. */

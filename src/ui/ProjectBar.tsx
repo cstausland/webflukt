@@ -15,7 +15,10 @@ interface Props {
   description: string;
   /** Whether projects outlive the page in this browser. */
   lasting: boolean;
+  /** Whether New project has a button of its own beside the menu, where there is room. */
+  newButton: boolean;
   onOpen: (id: string) => void;
+  onNew: () => void;
   onCopy: () => void;
   onRename: () => void;
   onReset: () => void;
@@ -25,6 +28,8 @@ interface Props {
   onZipOut: () => void;
   onShare: () => void;
 }
+
+const newTitle = "A project of your own without files, for yours: the open project stays as it is";
 
 /** The choice of project, and what can be done with it (design note, section 5). */
 export function ProjectBar(props: Props) {
@@ -73,6 +78,7 @@ export function ProjectBar(props: Props) {
         align="left"
         testId="project-menu"
         items={[
+          { label: "New project", onSelect: props.onNew, title: newTitle },
           {
             label: "Make a copy…",
             onSelect: props.onCopy,
@@ -91,6 +97,11 @@ export function ProjectBar(props: Props) {
           { label: "Share a link…", onSelect: props.onShare },
         ]}
       />
+      {props.newButton && (
+        <button type="button" onClick={props.onNew} title={newTitle} data-testid="new-project">
+          New project
+        </button>
+      )}
       {!props.lasting && (
         <span className="muted" title="This browser keeps no data for this site, in a private window for example">
           Projects are not kept after this page closes

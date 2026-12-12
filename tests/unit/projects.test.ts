@@ -64,9 +64,15 @@ test("the file Run runs is guessed as the example's own file for every example",
   for (const file of Object.keys(manifest.examples)) {
     expect(guessMain(exampleFiles(file)), file).toBe(file);
   }
-  // Without configurations: the first JSON file, else the first file.
-  expect(guessMain({ "b.csv": "1", "a.jsonc": "{" })).toBe("a.jsonc");
-  expect(guessMain({ "b.csv": "1", "a.lua": "" })).toBe("a.lua");
+  // Only a configuration runs of itself: never a data file, a script, a vehicle or a file that is
+  // not a configuration yet, such as the example's data files once its configuration is deleted.
+  const flat = exampleFiles("flat_earth_rocket.jsonc");
+  delete flat["flat_earth_rocket.jsonc"];
+  expect(guessMain(flat)).toBeNull();
+  expect(guessMain({ "b.csv": "1", "a.jsonc": "{" })).toBeNull();
+  expect(guessMain({ "b.csv": "1", "a.lua": "" })).toBeNull();
+  expect(guessMain({ "v.jsonc": '{ "kind": "vehicle", "format_version": 1 }' })).toBeNull();
+  expect(guessMain({ "b.csv": "1", "z.jsonc": '{ "format_version": 1 }' })).toBe("z.jsonc");
   expect(guessMain({})).toBeNull();
 });
 

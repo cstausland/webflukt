@@ -33,9 +33,10 @@ import { OutputsPanel } from "./OutputsPanel";
 import { rangeOf } from "./places";
 import { ProjectBar } from "./ProjectBar";
 import { recall, remember } from "./remember";
-import { RunBar, runStatus, type EngineState } from "./RunBar";
+import { RunBar } from "./RunBar";
 import { columnOf, LiveRun, ownRecordedNames, type RunData, type RunRecord } from "./series";
 import { ShareDialog } from "./ShareDialog";
+import { nothingToRun, runStatus, type EngineState } from "./status";
 import { Splitter } from "./Splitter";
 import { isNarrow, useNarrow, useViewportHeight, useViewportWidth } from "./theme";
 import { defaultUnit } from "./units";
@@ -151,7 +152,8 @@ export function App() {
   const [dropping, setDropping] = useState(false);
 
   const [variables, setVariables] = useState<VariableInfo[] | null>(null);
-  const [check, setCheck] = useState<CheckResult | null>(null);
+  /** Flukt's last check of the configuration Run runs, with that configuration's path. */
+  const [check, setCheck] = useState<(CheckResult & { main: string }) | null>(null);
 
   const [charts, setCharts] = useState<ChartSpec[]>([]);
   const [chosen, setChosen] = useState(1);
@@ -302,7 +304,7 @@ export function App() {
         .then((full) => engine.check(full))
         .then((c) => {
           if (ticket !== latestCheck.current) return;
-          setCheck(c);
+          setCheck({ ...c, main: p.main });
           if (c.ok) setVariables(c.variables);
         });
     }, checkDelayMs);
@@ -395,10 +397,11 @@ export function App() {
   }, []);
   const runAgain = useRef(false);
 
-  /** A run started with Run or Ctrl+Enter. */
+  /** A run started with Run or Ctrl+Enter. Without a configuration to run, it says so. */
   const runByHand = useCallback(() => {
-    if (startRun()) showCharts.current = true;
-  }, [startRun]);
+    if (!now.current.current()) say(nothingToRun, true);
+    else if (startRun()) showCharts.current = true;
+  }, [startRun, say]);
 
   // ---- Projects: opening, keeping, and making them (design note, section 5).
 
@@ -524,11 +527,11 @@ export function App() {
   const projectFrom = async (name: string, gathered: Gathered, skipped: string[] = []) => {
     const left = [...skipped, ...gathered.skipped];
     const paths = Object.keys(gathered.files);
-    const main = guessMain(gathered.files);
-    if (!main) {
+    if (paths.length === 0) {
       say(`There are no files to open${left.length ? `; left out: ${listed(left)}` : ""}.`, true);
       return;
     }
+    const main = guessMain(gathered.files) ?? "";
     const p: StoredProject = {
       id: newProjectId(),
       name: freeName(name, takenNames()),
@@ -539,10 +542,25 @@ export function App() {
     };
     await addProject(p);
     say(
-      `Opened ${paths.length} file${paths.length === 1 ? "" : "s"} as the project "${p.name}". Run runs ${main}.` +
+      `Opened ${paths.length} file${paths.length === 1 ? "" : "s"} as the project "${p.name}". ` +
+        (main ? `Run runs ${main}.` : "None of them is a configuration to run.") +
         (left.length ? ` Left out: ${listed(left)}.` : ""),
       left.length > 0,
     );
+  };
+
+  /** A new project of the user's own, without files, for files to be added to. */
+  const newProject = async () => {
+    const p: StoredProject = {
+      id: newProjectId(),
+      name: freeName("New project", takenNames()),
+      main: "",
+      modified: Date.now(),
+      view: null,
+      files: {},
+    };
+    await addProject(p);
+    say(`Made the project "${p.name}", without files. Rename it in the Project menu.`);
   };
 
   const openZip = async (file: File) => {
@@ -582,10 +600,23 @@ export function App() {
     const added = Object.keys(gathered.files);
     const replaced = added.filter((path) => path in p.files);
     if (replaced.length > 0 && !window.confirm(`Replace ${listed(replaced)} in the project?`)) return;
-    setProject((q) => q && { ...q, files: { ...q.files, ...gathered.files } });
-    if (added[0]) setShown(added[0]);
+    // A project without a configuration to run runs the one added; one with it keeps it.
+    const mainAfter = (q: StoredProject, files: Files) =>
+      q.main !== "" && q.main in files ? q.main : (guessMain(files) ?? "");
+    setProject((q) => {
+      if (!q) return q;
+      const files = { ...q.files, ...gathered.files };
+      return { ...q, files, main: mainAfter(q, files) };
+    });
+    const main = mainAfter(p, { ...p.files, ...gathered.files });
+    const config = guessMain(gathered.files);
+    if (added[0]) setShown(main && main !== p.main ? main : added[0]);
     const left = [...skipped, ...gathered.skipped];
-    say(`Added ${listed(added)}.${left.length ? ` Left out: ${listed(left)}.` : ""}`, left.length > 0);
+    const runs =
+      main && main !== p.main ? ` Run runs ${main}.`
+      : config && config !== main ? ` Run still runs ${main}: to run ${config}, show it and choose Run in the Files menu.`
+      : "";
+    say(`Added ${listed(added)}.${runs}${left.length ? ` Left out: ${listed(left)}.` : ""}`, left.length > 0);
   };
 
   const dropped = async (picked: Promise<PickedFiles>) => {
@@ -777,6 +808,10 @@ export function App() {
 
   const share = () => {
     if (!project) return;
+    if (!(project.main in project.files)) {
+      say("A link opens a configuration to run, and this project has none. Save it as a zip file instead.", true);
+      return;
+    }
     const binary = Object.keys(project.files).filter((path) => typeof project.files[path] !== "string");
     if (binary.length > 0) {
       say(`A link holds only text files, and ${listed(binary)} ${binary.length === 1 ? "is" : "are"} not. Save the project as a zip file instead.`, true);
@@ -837,9 +872,11 @@ export function App() {
     if (!project || !window.confirm(`Delete ${path} from the project?`)) return;
     const files = { ...project.files };
     delete files[path];
+    // Without its configuration, Run runs another, if the project has one; never a data file.
     const main = project.main === path ? (guessMain(files) ?? "") : project.main;
     setProject({ ...project, files, main });
     setShown(main || (Object.keys(files)[0] ?? ""));
+    if (main && main !== project.main) say(`Deleted ${path}. Run now runs ${main}.`);
   };
 
   // ---- Charts and runs.
@@ -944,22 +981,28 @@ export function App() {
     setShown(main);
   };
 
+  /** Whether the project has a configuration for Run to run. */
+  const runnable = typeof mainContent === "string";
+  /** The last check, while it is of the configuration Run runs: not of one deleted or replaced. */
+  const checked = runnable && check?.main === main ? check : null;
+
   // Flukt's problem with the configuration, marked in the editor where it is.
   const problem = useMemo((): Problem | null => {
-    const found = check
-      ? check.ok
+    if (!runnable) return null;
+    const found = checked
+      ? checked.ok
         ? null
-        : { message: check.error, place: check.place }
+        : { message: checked.error, place: checked.place }
       : result?.status === "invalid"
         ? { message: result.message, place: result.place ?? {} }
         : null;
     const range = found && rangeOf(text, found.place);
     return found && range ? { message: found.message, range } : null;
-  }, [check, result, text]);
+  }, [runnable, checked, result, text]);
 
   const state: EngineState =
     engineError && !engine ? "broken" : !engine ? "loading" : handle ? "running" : fetching ? "fetching" : "ready";
-  const status = runStatus(state, engineError, progress, result, check);
+  const status = runStatus(state, engineError, progress, result, checked, runnable);
   const chartName = `Chart ${Math.max(1, charts.findIndex((c) => c.id === chosenChart?.id) + 1)}`;
   const shownRun = latest?.result ?? null;
 
@@ -1004,7 +1047,9 @@ export function App() {
           changed={changed}
           description={descriptionOf(text)}
           lasting={lasting}
+          newButton={!narrow}
           onOpen={choose}
+          onNew={() => void newProject()}
           onCopy={copyProject}
           onRename={renameProject}
           onReset={() => void resetExample()}
@@ -1082,7 +1127,10 @@ export function App() {
           {project && !editable && (
             <div className="file-info" data-testid="file-info">
               {shown === "" ? (
-                <p>This project has no files. Add one with Files, New file, or drop files onto the page.</p>
+                <p>
+                  This project has no files yet. Add yours with Add files in the Files menu or by dropping them onto the
+                  page, or make one with New file.
+                </p>
               ) : typeof shownContent === "string" ? (
                 <p>
                   {shown} is too long to show here ({shownContent.length.toLocaleString("en-GB")} characters). Flukt

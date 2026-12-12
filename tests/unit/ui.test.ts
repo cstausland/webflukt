@@ -2,6 +2,8 @@
 
 import { beforeAll, expect, test } from "vitest";
 import type { MainModule } from "../../vendor/flukt/flukt.js";
+import type { CheckResult, RunResult } from "../../src/engine/types";
+import { nothingToRun, runStatus } from "../../src/ui/status";
 import { columnOf, LiveRun, ownRecordedNames, whyUnrecorded } from "../../src/ui/series";
 import { unitChoices, unitsWithChoices } from "../../src/ui/units";
 import { grouped, partsOf } from "../../src/ui/variables";
@@ -73,4 +75,15 @@ test("Flukt's reason that an output cannot be recorded reads without the output'
     "in phase 'rail', it is not set",
   );
   expect(whyUnrecorded("something else.")).toBe("something else");
+});
+
+test("the status says when there is nothing to run, and forgets a failed start once the check passes", () => {
+  const invalid = { status: "invalid", message: "not valid JSON", place: null } as unknown as RunResult;
+  const failing: CheckResult = { ok: false, error: "no vehicle", place: {} };
+  const passing: CheckResult = { ok: true, variables: [] };
+  // Without a configuration, nothing of an earlier one is shown.
+  expect(runStatus("ready", "", null, invalid, failing, false)).toEqual({ text: nothingToRun, tone: "plain" });
+  expect(runStatus("ready", "", null, invalid, failing, true).text).toBe("Cannot run: no vehicle");
+  expect(runStatus("ready", "", null, invalid, null, true).text).toBe("Cannot run: not valid JSON");
+  expect(runStatus("ready", "", null, invalid, passing, true).text).toMatch(/^Ready/);
 });

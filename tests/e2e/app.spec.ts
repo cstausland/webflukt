@@ -574,6 +574,46 @@ test("files are made, added, dropped, renamed and deleted, and Run can run anoth
   await run(page);
 });
 
+test("without its configuration a project has nothing to run, and one added is what Run runs", async ({ page }) => {
+  await open(page);
+  const files = manifest.examples[first]!;
+  const content = (path: string) => readFileSync(join(vendor, "examples", path));
+  // The configuration goes: its data files are left, and they are not something to run.
+  answer(page);
+  await menu(page, "file-menu", `Delete ${first}…`);
+  await expect(page.getByRole("tab", { name: first })).toHaveCount(0);
+  await expect(mainTab(page)).toHaveCount(0);
+  await expect(status(page)).toHaveText(/^Nothing to run/);
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(notice(page)).toContainText("Nothing to run");
+  // A configuration added is what Run runs, with no word of the files before it.
+  await page.getByTestId("add-files").setInputFiles([
+    { name: "my_rocket.jsonc", mimeType: "application/json", buffer: content(first) },
+  ]);
+  await expect(notice(page)).toContainText("Added my_rocket.jsonc. Run runs my_rocket.jsonc.");
+  await expect(mainTab(page)).toHaveAttribute("data-path", "my_rocket.jsonc");
+  await expect(status(page)).toHaveText(/^Ready/);
+  await run(page);
+
+  // A new project starts without files, and its files come from outside.
+  await page.getByTestId("new-project").click();
+  await expect(projectChosen(page)).toHaveText("New project");
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(page.getByTestId("file-info")).toContainText("This project has no files yet.");
+  await expect(status(page)).toHaveText(/^Nothing to run/);
+  await page.getByTestId("add-files").setInputFiles(
+    files.map((path) => ({ name: path.split("/").pop()!, mimeType: "text/plain", buffer: content(path) })),
+  );
+  await expect(mainTab(page)).toHaveAttribute("data-path", first);
+  // Added at the top, the data files are not where the configuration names them.
+  await page.getByRole("button", { name: "Run", exact: true }).click();
+  await expect(status(page)).toContainText("Cannot run");
+  // The menu has it too, as on phones, where there is no room for the button.
+  await menu(page, "project-menu", "New project");
+  await expect(projectChosen(page)).toHaveText("New project (2)");
+  await expect(ownProjects(page)).toHaveText(["New project", "New project (2)"]);
+});
+
 test("a copy of an example is a project of one's own, to rename and delete", async ({ page }) => {
   await open(page);
   answer(page, "My rocket");
