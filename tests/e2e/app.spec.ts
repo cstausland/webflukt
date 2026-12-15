@@ -741,6 +741,8 @@ function lunarWithJpl(): string {
 }
 
 test("hosted data files a configuration names come from the site, and from the browser's cache after a reload", async ({ page, browserName }) => {
+  // WebKit fetches and checks the 45 MB twice (see below), which can take a minute.
+  test.slow(browserName === "webkit");
   const fetched: string[] = [];
   page.on("request", (r) => {
     if (r.url().includes("/data/")) fetched.push(new URL(r.url()).pathname);
