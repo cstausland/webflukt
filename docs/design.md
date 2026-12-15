@@ -274,5 +274,23 @@ Flukt needs items 2 to 5 of section 7.
 - Monte Carlo across workers (section 7, item 6);
 - optimisation, such as the pitch programme of `launch_to_orbit.jsonc`, which Flukt's `examples/optimize_launch_to_orbit.py` optimises with SciPy in about 6,500 flights. Flukt only simulates, but its module has what this needs: `model.simulation(values)` starts a run from other values of the stored variables, without a new setup. One flight of that example takes 3 to 5 ms in a browser, so the whole search would take seconds across several workers. The app would need an optimiser in JavaScript (differential evolution, then Nelder–Mead), the workers of Monte Carlo, and a way to state the problem without code: the stored variables and their bounds, what to maximise, and the limits, such as a periapsis of at least 200 km. How the problem is stated is the question to decide first;
 - a view of linear models and their modes;
-- a ground track or 3D view;
+- a ground track and 3D view of a run, in MapRoom (section 13.1), once MapRoom's browser version is online;
 - perhaps Rigg's forms.
+
+### 13.1 Show in MapRoom (planned, waiting for MapRoom)
+
+MapRoom is the user's program for objects on a map and a globe, on the desktop and in the browser. Its browser version is to be on GitHub Pages at `https://cstausland.github.io/maproom/`, once its repository is public. A button, Show in MapRoom, would open the latest run there in a new tab, through a link like WebFlukt's share links.
+
+On 15 December 2026 the user decided to plan it with the recommendations below, and to build it only when MapRoom is online with its browser version. The recommendation had been to build Save as MapRoom file at once, with the button hidden until MapRoom's address works. That waits too.
+
+- **What WebFlukt sends: a MapRoom document.** A `.maproom` file is JSON (`{"format": "maproom", "version": …, "items": […]}`), which MapRoom already reads. The run's path is a `line` whose points have heights (`[lon, lat, height]`), one line per vehicle when stages separate, with `extrude` for a wall down to the ground. The events, such as launch, stage separation, apogee and landing, are points with labels. Rejected: a flight format of its own, which MapRoom would have to convert, and KML.
+- **How: in the address after `#`.** The link is `https://cstausland.github.io/maproom/#document=…`, compressed as share links are (`share-links.md`). The browser never sends that part to the server, and the link can be kept and shared. It is held to 64,000 characters, as share links are, so a long run's points are thinned to fit. Rejected: handing the document from tab to tab, which has no limit but gives no link to share.
+- **Which runs: the latest only,** not the ticked earlier runs.
+- **The app records what it needs.** Latitude, longitude and altitude go in the app's own recorder, as ticked outputs do, so the configuration does not change. A run over a flat Earth has no latitude or longitude, and the Moon example is not on the Earth. For those the button says why it cannot be used.
+- **Save as MapRoom file** comes with the button: a download of the same document, which the desktop MapRoom opens too.
+- **What MapRoom needs.** Its browser version reads `#document=` when it starts, opens the document as a new one without a file, and drops the link from the address, so that a reload does not open it again. It checks the document as it checks any shared file. This is MapRoom's own work, in its repository. When the time comes, this project writes a message for MapRoom's session that describes it.
+- **Good to know:**
+  - The two sites share an origin, `cstausland.github.io`, so they share the browser's storage. Clearing one's site data clears the other's too, WebFlukt's projects included, and their stored names must not clash.
+  - MapRoom's browser download is about 17 MB compressed, so its first opening takes a while. The browser keeps it after that.
+  - Opening MapRoom is a link the user follows, not a request that WebFlukt's page makes, so the rule that nothing leaves the site (section 9.3) still holds.
+  - Playing the flight over time comes later, when MapRoom can show objects that move. The document can then carry the times too.
