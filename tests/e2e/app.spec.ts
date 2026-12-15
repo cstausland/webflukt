@@ -12,7 +12,7 @@ const readJson = <T>(path: string) => JSON.parse(readFileSync(path, "utf8")) as 
 const manifest = readJson<{ flukt: { version: string; revision: string }; examples: Record<string, string[]>; files: Record<string, string> }>(
   join(vendor, "flukt.json"),
 );
-const list = readJson<{ examples: { file: string; title: string; y: string }[] }>(join(root, "src", "project", "examples.json"));
+const list = readJson<{ examples: { file: string; title: string; x: string; y: string }[] }>(join(root, "src", "project", "examples.json"));
 
 interface Watch {
   problems: string[];
@@ -149,7 +149,8 @@ for (const example of list.examples) {
     const plot = chart(page).locator(".chart");
     await expect(plot.locator("canvas")).toBeVisible();
     expect(Number(await plot.getAttribute("data-rows"))).toBeGreaterThan(10);
-    await expect(plot).toHaveAttribute("aria-label", new RegExp(`^${example.y.replace(/\./g, "\\.")}`));
+    const name = (n: string) => n.replace(/\./g, "\\.");
+    await expect(plot).toHaveAttribute("aria-label", new RegExp(`^${name(example.y)}( \\[[^\\]]*\\])? against ${name(example.x)}( \\[|$)`));
     // The events are one line under the run bar until opened.
     await expect(page.locator(".log-body")).toBeHidden();
     await page.locator(".log summary").click();
@@ -248,9 +249,9 @@ test("another x axis and other units change the chart; a second chart plots on i
   await open(page);
   await run(page);
   const plot = chart(page).locator(".chart");
-  await expect(plot).toHaveAttribute("aria-label", "geo.altitude [m] against time [s]");
+  await expect(plot).toHaveAttribute("aria-label", "geo.altitude [m] against launch.downrange [m]");
   await chart(page).getByLabel("Unit of geo.altitude").selectOption("ft");
-  await expect(plot).toHaveAttribute("aria-label", "geo.altitude [ft] against time [s]");
+  await expect(plot).toHaveAttribute("aria-label", "geo.altitude [ft] against launch.downrange [m]");
   await chart(page).getByLabel("Chart 1 x axis").selectOption("state.velocity.x");
   await expect(page.locator(".run-chip.current")).toContainText("#2");
   await expect(plot).toHaveAttribute("aria-label", "geo.altitude [ft] against state.velocity.x [m/s]");
