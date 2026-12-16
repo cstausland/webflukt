@@ -278,19 +278,41 @@ Flukt needs items 2 to 5 of section 7.
 - a ground track and 3D view of a run, in MapRoom (section 13.1), once MapRoom's browser version is online;
 - perhaps Rigg's forms.
 
-### 13.1 Show in MapRoom (planned, waiting for MapRoom)
+### 13.1 Show in MapRoom (agreed with MapRoom, waiting for its site)
 
-MapRoom is the user's program for objects on a map and a globe, on the desktop and in the browser. Its browser version is to be on GitHub Pages at `https://cstausland.github.io/maproom/`, once its repository is public. A button, Show in MapRoom, would open the latest run there in a tab of its own, through a link like WebFlukt's share links. Later runs go to the same tab.
+MapRoom is the user's program for objects on a map and a globe, on the desktop and in the browser. Its browser version is to be on GitHub Pages at `https://cstausland.github.io/maproom/`, once its repository is public. A button, Show in MapRoom, opens the latest run there in a tab of its own, through a link like WebFlukt's share links. Later runs go to the same tab.
 
 On 15 December 2026 the user decided to plan it with the recommendations below, and to build it only when MapRoom is online with its browser version. The recommendation had been to build Save as MapRoom file at once, with the button hidden until MapRoom's address works. That waits too. The same day the user chose how the two talk: a link, to a MapRoom tab that later runs reuse, first; live messages to that tab later.
 
-- **What WebFlukt sends: a MapRoom document.** A `.maproom` file is JSON (`{"format": "maproom", "version": …, "items": […]}`), which MapRoom already reads. The run's path is a `line` whose points have heights (`[lon, lat, height]`), one line per vehicle when stages separate, with `extrude` for a wall down to the ground. The events, such as launch, stage separation, apogee and landing, are points with labels. Rejected: a flight format of its own, which MapRoom would have to convert, and KML.
-- **How: in the address after `#`.** The link is `https://cstausland.github.io/maproom/#document=…`, compressed as share links are (`share-links.md`). The browser never sends that part to the server, and the link can be kept and shared. It is held to 64,000 characters, as share links are, so a long run's points are thinned to fit. Handing the document from tab to tab has no such limit, but gives no link to share, so it is not the first way (see live messages below).
-- **One MapRoom tab, reused.** WebFlukt opens the link in a tab it names (`window.open(link, "maproom")`). The browser then sends later runs to that tab, if it is still open, instead of opening another. Only the part after `#` changes, so the page does not load again and MapRoom is not downloaded again. MapRoom notices the change of its address (the `hashchange` event) and shows the new flight, as it does when any document is opened.
+On 16 December 2026 MapRoom built its side: its browser version opens such links. The user passed on a message from MapRoom's session, and MapRoom's `docs/share-links.md` describes the format (version 1 of its links). MapRoom's site is not online yet, so WebFlukt still waits. What follows keeps to that page.
+
+- **The link.** `https://cstausland.github.io/maproom/#document=<data>`, where `<data>` is made exactly as in WebFlukt's share links (`share-links.md`): JSON in UTF-8, raw DEFLATE, then base64url without `=`. The browser never sends the part after `#` to the server, and the link can be kept and shared. WebFlukt makes links of up to 64,000 characters after `#`; MapRoom opens links of up to 256,000, whose document unpacks to at most 16 MB. A point of a smooth track takes about 12 to 15 characters, so about 4,000 points fit. A longer run's points are thinned to fit, and the link is measured. Handing the document from tab to tab has no such limit, but gives no link to share, so it is not the first way (see live messages below).
+- **The document: a plain MapRoom document,** as a `.maproom` file holds it, with `"version": 2` for heights. Rejected: a flight format of its own, which MapRoom would have to convert, and KML.
+  - A folder holds the run. Its track is a `line` whose points are `[lon, lat, alt]` in metres, with `extrude` for a wall down to the ground, one line per vehicle when stages separate. The events, such as launch, stage separation, apogee and landing, are `point`s with their names, at their heights.
+  - Every object has `"altitude_mode": "ellipsoid"`. Flukt's `geo.altitude` counts from the WGS 84 ellipsoid, and MapRoom counts from mean sea level unless told otherwise.
+  - **Fixed ids, starting `webflukt_`:** `webflukt_run`, `webflukt_track`, `webflukt_launch` and so on. Ids are unique in the whole map, so they need a prefix of WebFlukt's own. With fixed ids, a later run meets the earlier one in the receiver's map: MapRoom asks to replace it, instead of piling runs up, and the same run sent twice adds nothing.
+  - **What MapRoom shows first:** `"maproom_link": {"globe": {"visible": true}}`, one more member of the document. It turns the Globe view on. MapRoom then fits its views to the run, and the basemap stays the receiver's choice.
+
+  ```json
+  {"format": "maproom", "version": 2,
+   "items": [{"type": "folder", "id": "webflukt_run", "name": "WebFlukt run", "children": [
+     {"type": "line", "id": "webflukt_track", "name": "Track", "color": "#d35400", "extrude": true,
+      "altitude_mode": "ellipsoid", "points": [[16.02, 69.29, 0], [16.10, 69.40, 30000]]},
+     {"type": "point", "id": "webflukt_launch", "name": "Launch", "lat": 69.29, "lon": 16.02,
+      "altitude_mode": "ellipsoid"}]}],
+   "maproom_link": {"globe": {"visible": true}}}
+  ```
+- **The button is a real link,** `<a href="…#document=…" target="maproom">`, styled as a button, as MapRoom's session asked. Its address is made when a run ends. Clicked, it opens MapRoom in the tab named `maproom`. Being a link, it can also be dragged, and MapRoom's desktop program is to open links dropped on its window. The browser's own menu can copy it, too.
+- **One MapRoom tab, reused.** The browser sends later runs to the tab named `maproom`, if it is still open, instead of opening another. Only the part after `#` changes, so the page does not load again and MapRoom is not downloaded again. MapRoom reads its address again when it changes (the `hashchange` event). Its map then has the earlier run, so it asks *Add to my map*, *Replace my map* or *Cancel*, once for each run sent.
 - **Which runs: the latest only,** not the ticked earlier runs.
 - **The app records what it needs.** Latitude, longitude and altitude go in the app's own recorder, as ticked outputs do, so the configuration does not change. A run over a flat Earth has no latitude or longitude, and the Moon example is not on the Earth. For those the button says why it cannot be used.
 - **Save as MapRoom file** comes with the button: a download of the same document, which the desktop MapRoom opens too.
-- **What MapRoom needs.** Its browser version reads `#document=` when it starts, and again when its address changes. It opens the document as a new one without a file, and drops the link from the address, so that a reload does not open it again. It checks the document as it checks any shared file. This is MapRoom's own work, in its repository. When the time comes, this project writes a message for MapRoom's session that describes it.
+- **What MapRoom does,** as built on 16 December 2026:
+  - It checks the link as it checks a file from elsewhere, then drops it from the address, also when it cannot be read, so that a reload does not open it again.
+  - An empty map gets the run at once. A map with objects asks *Add to my map*, *Replace my map* or *Cancel*. *Replace* can be undone.
+  - It keeps the user's map between visits.
+  - Nothing is fetched because of a link.
+- **Before MapRoom's site is online,** a MapRoom browser build served on this computer stands in for it (MapRoom's page gives `http://127.0.0.1:8765/maproom.html`). So MapRoom's address is a setting of WebFlukt's build. WebFlukt's own tests decode the link and check the document.
 - **Later: live messages to that tab.** WebFlukt keeps a handle on the tab it opened and sends it messages (`postMessage`) at any time. Examples: the path as it grows during the run, and a marker on the map and the globe at the time under a chart's cursor. MapRoom could answer too, for instance with a point picked on the map as a launch site. MapRoom checks that a message comes from WebFlukt's address. This needs MapRoom to show objects that move, which is also when the flight can be played over time, and a small format of messages that both keep, described as share links are. It works only with a tab that WebFlukt opened.
 - **Rejected ways of talking:**
   - A channel that every tab of the site hears (`BroadcastChannel`): it depends on the two sharing an origin, and every open MapRoom tab would take the flight.
