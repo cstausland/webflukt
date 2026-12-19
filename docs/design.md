@@ -275,50 +275,52 @@ Flukt needs items 2 to 5 of section 7.
 - Monte Carlo across workers (section 7, item 6);
 - optimisation, such as the pitch programme of `launch_to_orbit.jsonc`, which Flukt's `examples/optimize_launch_to_orbit.py` optimises with SciPy in about 6,500 flights. Flukt only simulates, but its module has what this needs: `model.simulation(values)` starts a run from other values of the stored variables, without a new setup. One flight of that example takes 3 to 5 ms in a browser, so the whole search would take seconds across several workers. The app would need an optimiser in JavaScript (differential evolution, then Nelder–Mead), the workers of Monte Carlo, and a way to state the problem without code: the stored variables and their bounds, what to maximise, and the limits, such as a periapsis of at least 200 km. How the problem is stated is the question to decide first;
 - a view of linear models and their modes;
-- a ground track and 3D view of a run, in MapRoom (section 13.1), once MapRoom's browser version is online;
+- a ground track and 3D view of a run, in Klode (section 13.1), once Klode's browser version is online;
 - perhaps Rigg's forms.
 
-### 13.1 Show in MapRoom (agreed with MapRoom, waiting for its site)
+### 13.1 Show in Klode (agreed with Klode, waiting for its site)
 
-MapRoom is the user's program for objects on a map and a globe, on the desktop and in the browser. Its browser version is to be on GitHub Pages at `https://cstausland.github.io/maproom/`, once its repository is public. A button, Show in MapRoom, opens the latest run there in a tab of its own, through a link like WebFlukt's share links. Later runs go to the same tab.
+Klode is the user's program for objects on a map and a globe, on the desktop and in the browser. Its browser version is to be on GitHub Pages at `https://cstausland.github.io/klode/`, once its repository is public. A button, Show in Klode, opens the latest run there in a tab of its own, through a link like WebFlukt's share links. Later runs go to the same tab.
 
-On 15 December 2026 the user decided to plan it with the recommendations below, and to build it only when MapRoom is online with its browser version. The recommendation had been to build Save as MapRoom file at once, with the button hidden until MapRoom's address works. That waits too. The same day the user chose how the two talk: a link, to a MapRoom tab that later runs reuse, first; live messages to that tab later.
+Klode was called MapRoom until 19 December 2026. It then moved to a repository of its own, and its names changed with it: `.klode` documents with `"format": "klode"`, `"klode_link"`, and the site at `/klode/`. Klode opens no MapRoom documents. The decisions below were made under the old name, and hold for Klode.
 
-On 16 December 2026 MapRoom built its side: its browser version opens such links. The user passed on a message from MapRoom's session, and MapRoom's `docs/share-links.md` describes the format (version 1 of its links). MapRoom's site is not online yet, so WebFlukt still waits. What follows keeps to that page.
+On 15 December 2026 the user decided to plan it with the recommendations below, and to build it only when Klode is online with its browser version. The recommendation had been to build Save as Klode file at once, with the button hidden until Klode's address works. That waits too. The same day the user chose how the two talk: a link, to a Klode tab that later runs reuse, first; live messages to that tab later.
 
-- **The link.** `https://cstausland.github.io/maproom/#document=<data>`, where `<data>` is made exactly as in WebFlukt's share links (`share-links.md`): JSON in UTF-8, raw DEFLATE, then base64url without `=`. The browser never sends the part after `#` to the server, and the link can be kept and shared. WebFlukt makes links of up to 64,000 characters after `#`; MapRoom opens links of up to 256,000, whose document unpacks to at most 16 MB. A point of a smooth track takes about 12 to 15 characters, so about 4,000 points fit. A longer run's points are thinned to fit, and the link is measured. Handing the document from tab to tab has no such limit, but gives no link to share, so it is not the first way (see live messages below).
-- **The document: a plain MapRoom document,** as a `.maproom` file holds it, with `"version": 2` for heights. Rejected: a flight format of its own, which MapRoom would have to convert, and KML.
+On 16 December 2026 Klode, still called MapRoom then, built its side: its browser version opens such links. The user passed on a message from Klode's session, and Klode's `docs/share-links.md` describes the format (version 1 of its links). Klode's site is not online yet, so WebFlukt still waits. What follows keeps to that page.
+
+- **The link.** `https://cstausland.github.io/klode/#document=<data>`, where `<data>` is made exactly as in WebFlukt's share links (`share-links.md`): JSON in UTF-8, raw DEFLATE, then base64url without `=`. The browser never sends the part after `#` to the server, and the link can be kept and shared. WebFlukt makes links of up to 64,000 characters after `#`; Klode opens links of up to 256,000, whose document unpacks to at most 16 MB. A point of a smooth track takes about 12 to 15 characters, so about 4,000 points fit. A longer run's points are thinned to fit, and the link is measured. Handing the document from tab to tab has no such limit, but gives no link to share, so it is not the first way (see live messages below).
+- **The document: a plain Klode document,** as a `.klode` file holds it, with `"version": 2` for heights. Rejected: a flight format of its own, which Klode would have to convert, and KML.
   - A folder holds the run. Its track is a `line` whose points are `[lon, lat, alt]` in metres, with `extrude` for a wall down to the ground, one line per vehicle when stages separate. The events, such as launch, stage separation, apogee and landing, are `point`s with their names, at their heights.
-  - Every object has `"altitude_mode": "ellipsoid"`. Flukt's `geo.altitude` counts from the WGS 84 ellipsoid, and MapRoom counts from mean sea level unless told otherwise.
-  - **Fixed ids, starting `webflukt_`:** `webflukt_run`, `webflukt_track`, `webflukt_launch` and so on. Ids are unique in the whole map, so they need a prefix of WebFlukt's own. With fixed ids, a later run meets the earlier one in the receiver's map: MapRoom asks to replace it, instead of piling runs up, and the same run sent twice adds nothing.
-  - **What MapRoom shows first:** `"maproom_link": {"globe": {"visible": true}}`, one more member of the document. It turns the Globe view on. MapRoom then fits its views to the run, and the basemap stays the receiver's choice.
+  - Every object has `"altitude_mode": "ellipsoid"`. Flukt's `geo.altitude` counts from the WGS 84 ellipsoid, and Klode counts from mean sea level unless told otherwise.
+  - **Fixed ids, starting `webflukt_`:** `webflukt_run`, `webflukt_track`, `webflukt_launch` and so on. Ids are unique in the whole map, so they need a prefix of WebFlukt's own. With fixed ids, a later run meets the earlier one in the receiver's map: Klode asks to replace it, instead of piling runs up, and the same run sent twice adds nothing.
+  - **What Klode shows first:** `"klode_link": {"globe": {"visible": true}}`, one more member of the document. It turns the Globe view on. Klode then fits its views to the run, and the basemap stays the receiver's choice.
 
   ```json
-  {"format": "maproom", "version": 2,
+  {"format": "klode", "version": 2,
    "items": [{"type": "folder", "id": "webflukt_run", "name": "WebFlukt run", "children": [
      {"type": "line", "id": "webflukt_track", "name": "Track", "color": "#d35400", "extrude": true,
       "altitude_mode": "ellipsoid", "points": [[16.02, 69.29, 0], [16.10, 69.40, 30000]]},
      {"type": "point", "id": "webflukt_launch", "name": "Launch", "lat": 69.29, "lon": 16.02,
       "altitude_mode": "ellipsoid"}]}],
-   "maproom_link": {"globe": {"visible": true}}}
+   "klode_link": {"globe": {"visible": true}}}
   ```
-- **The button is a real link,** `<a href="…#document=…" target="maproom">`, styled as a button, as MapRoom's session asked. Its address is made when a run ends. Clicked, it opens MapRoom in the tab named `maproom`. Being a link, it can also be dragged, and MapRoom's desktop program is to open links dropped on its window. The browser's own menu can copy it, too.
-- **One MapRoom tab, reused.** The browser sends later runs to the tab named `maproom`, if it is still open, instead of opening another. Only the part after `#` changes, so the page does not load again and MapRoom is not downloaded again. MapRoom reads its address again when it changes (the `hashchange` event). Its map then has the earlier run, so it asks *Add to my map*, *Replace my map* or *Cancel*, once for each run sent.
+- **The button is a real link,** `<a href="…#document=…" target="klode">`, styled as a button, as Klode's session asked. Its address is made when a run ends. Clicked, it opens Klode in the tab named `klode`. Being a link, it can also be dragged, and Klode's desktop program is to open links dropped on its window. The browser's own menu can copy it, too.
+- **One Klode tab, reused.** The browser sends later runs to the tab named `klode`, if it is still open, instead of opening another. Only the part after `#` changes, so the page does not load again and Klode is not downloaded again. Klode reads its address again when it changes (the `hashchange` event). Its map then has the earlier run, so it asks *Add to my map*, *Replace my map* or *Cancel*, once for each run sent.
 - **Which runs: the latest only,** not the ticked earlier runs.
 - **The app records what it needs.** Latitude, longitude and altitude go in the app's own recorder, as ticked outputs do, so the configuration does not change. A run over a flat Earth has no latitude or longitude, and the Moon example is not on the Earth. For those the button says why it cannot be used.
-- **Save as MapRoom file** comes with the button: a download of the same document, which the desktop MapRoom opens too.
-- **What MapRoom does,** as built on 16 December 2026:
+- **Save as Klode file** comes with the button: a download of the same document, which the desktop Klode opens too.
+- **What Klode does,** as built on 16 December 2026:
   - It checks the link as it checks a file from elsewhere, then drops it from the address, also when it cannot be read, so that a reload does not open it again.
   - An empty map gets the run at once. A map with objects asks *Add to my map*, *Replace my map* or *Cancel*. *Replace* can be undone.
   - It keeps the user's map between visits.
   - Nothing is fetched because of a link.
-- **Before MapRoom's site is online,** a MapRoom browser build served on this computer stands in for it (MapRoom's page gives `http://127.0.0.1:8765/maproom.html`). So MapRoom's address is a setting of WebFlukt's build. WebFlukt's own tests decode the link and check the document.
-- **Later: live messages to that tab.** WebFlukt keeps a handle on the tab it opened and sends it messages (`postMessage`) at any time. Examples: the path as it grows during the run, and a marker on the map and the globe at the time under a chart's cursor. MapRoom could answer too, for instance with a point picked on the map as a launch site. MapRoom checks that a message comes from WebFlukt's address. This needs MapRoom to show objects that move, which is also when the flight can be played over time, and a small format of messages that both keep, described as share links are. It works only with a tab that WebFlukt opened.
+- **Before Klode's site is online,** a Klode browser build served on this computer stands in for it (Klode's page gives `http://127.0.0.1:8765/klode.html`). So Klode's address is a setting of WebFlukt's build. WebFlukt's own tests decode the link and check the document.
+- **Later: live messages to that tab.** WebFlukt keeps a handle on the tab it opened and sends it messages (`postMessage`) at any time. Examples: the path as it grows during the run, and a marker on the map and the globe at the time under a chart's cursor. Klode could answer too, for instance with a point picked on the map as a launch site. Klode checks that a message comes from WebFlukt's address. This needs Klode to show objects that move, which is also when the flight can be played over time, and a small format of messages that both keep, described as share links are. It works only with a tab that WebFlukt opened.
 - **Rejected ways of talking:**
-  - A channel that every tab of the site hears (`BroadcastChannel`): it depends on the two sharing an origin, and every open MapRoom tab would take the flight.
-  - MapRoom as a panel inside WebFlukt: it is a whole program, with menus and a 17 MB download, and would be cramped in a panel.
-  - The desktop MapRoom's commands over UDP: a browser cannot send UDP, so the desktop MapRoom gets files only.
+  - A channel that every tab of the site hears (`BroadcastChannel`): it depends on the two sharing an origin, and every open Klode tab would take the flight.
+  - Klode as a panel inside WebFlukt: it is a whole program, with menus and a 17 MB download, and would be cramped in a panel.
+  - The desktop Klode's commands over UDP: a browser cannot send UDP, so the desktop Klode gets files only.
 - **Good to know:**
   - The two sites share an origin, `cstausland.github.io`, so they share the browser's storage. Clearing one's site data clears the other's too, WebFlukt's projects included, and their stored names must not clash.
-  - MapRoom's browser download is about 17 MB compressed, so its first opening takes a while. The browser keeps it after that.
-  - Opening MapRoom is a link the user follows, not a request that WebFlukt's page makes, so the rule that nothing leaves the site (section 9.3) still holds.
+  - Klode's browser download is about 17 MB compressed, so its first opening takes a while. The browser keeps it after that.
+  - Opening Klode is a link the user follows, not a request that WebFlukt's page makes, so the rule that nothing leaves the site (section 9.3) still holds.
